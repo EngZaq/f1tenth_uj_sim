@@ -1,0 +1,298 @@
+#!/usr/bin/env python3
+"""Offline tests for Follow-the-Gap core (M3). No ROS required."""
+import math
+import pathlib
+import sys
+import unittest
+
+import numpy as np
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools/behavior"))
+from ftg_core import (aim_index, apply_bubble, max_gap, preprocess,  # noqa: E402
+                      speed_rule, steer_from_index)
+
+INC = math.radians(0.25)          # LakiBeam-like spacing
+ANGLE_MIN = math.radians(-135.0)  # 270 deg scan, 1081 beams
+N = 1081
+
+
+class PreprocessTest(unittest.TestCase):
+    def test_front_fov_only(self):
+        r, i0 = preprocess(np.full(N, 5.0), ANGLE_MIN, INC, 180.0, 10.0)
+        self.assertEqual(r.size, 721)          # -90..+90 deg at 0.25 deg
+        self.assertAlmostEqual(ANGLE_MIN + i0 * INC, math.radians(-90.0), places=6)
+
+    def test_bad_beams(self):
+        raw = np.array([np.inf, np.nan, -1.0, 0.0, 3.0, 50.0])
+        r, i0 = preprocess(raw, -0.01, 0.004, 360.0, 10.0)
+        np.testing.assert_allclose(r, [10.0, 0.0, 0.0, 0.0, 3.0, 10.0])
+        self.assertEqual(i0, 0)
+
+    def test_all_inf_is_all_free(self):
+        r, _ = preprocess(np.full(N, np.inf), ANGLE_MIN, INC, 180.0, 8.0)
+        self.assertTrue(np.all(r == 8.0))
+
+    def test_all_nan_is_all_blocked(self):
+        r, _ = preprocess(np.full(N, np.nan), ANGLE_MIN, INC, 180.0, 8.0, smooth_n=5)
+        self.assertTrue(np.all(r == 0.0))
+
+    def test_empty_and_bad_inc(self):
+        self.assertEqual(preprocess([], ANGLE_MIN, INC, 180.0, 8.0)[0].size, 0)
+        self.assertEqual(preprocess([1.0, 2.0], ANGLE_MIN, 0.0, 180.0, 8.0)[0].size, 0)
+
+    def test_fov_outside_scan(self):
+        # scan only covers +100..+110 deg, front FOV 90 deg -> nothing kept
+        r, _ = preprocess(np.ones(41), math.radians(100), INC, 90.0, 8.0)
+        self.assertEqual(r.size, 0)
+
+    def test_one_beam(self):
+        r, i0 = preprocess([2.0], 0.0, INC, 90.0, 8.0, smooth_n=5)
+        np.testing.assert_allclose(r, [2.0])
+        self.assertEqual(i0, 0)
+
+    def test_smoothing_keeps_length_and_constant(self):
+        r, _ = preprocess(np.full(N, 4.0), ANGLE_MIN, INC, 180.0, 8.0, smooth_n=4)  # -> 5
+        self.assertEqual(r.size, 721)
+        np.testing.assert_allclose(r, 4.0)
+
+    def test_smoothing_averages_spike(self):
+        raw = np.array([1.0, 1.0, 4.0, 1.0, 1.0])
+        r, _ = preprocess(raw, 0.0, 0.01, 360.0, 8.0, smooth_n=3)
+        np.testing.assert_allclose(r, [1.0, 2.0, 2.0, 2.0, 1.0])
+
+    def test_input_not_modified(self):
+        raw = np.array([np.inf, 1.0, np.nan])
+        preprocess(raw, 0.0, 0.01, 360.0, 8.0)
+        self.assertTrue(np.isinf(raw[0]) and np.isnan(raw[2]))
+
+
+class BubbleTest(unittest.TestCase):
+    def test_width_matches_formula(self):
+        r = np.full(721, 5.0)
+        r[360] = 1.0
+        out = apply_bubble(r, INC, 0.2)
+        half = math.ceil(math.atan2(0.2, 1.0) / INC)       # 46 beams
+        zeros = np.flatnonzero(out == 0.0)
+        self.assertEqual(zeros[0], 360 - half)
+        self.assertEqual(zeros[-1], 360 + half)
+
+    def test_farther_point_smaller_bubble(self):
+        r = np.full(721, 9.0)
+        r[360] = 3.0
+        near = np.full(721, 9.0)
+        near[360] = 1.0
+        self.assertLess((apply_bubble(r, INC, 0.2) == 0).sum(),
+                        (apply_bubble(near, INC, 0.2) == 0).sum())
+
+    def test_ignores_existing_zeros(self):
+        r = np.array([0.0, 0.0, 5.0, 5.0, 2.0, 5.0, 5.0, 5.0])
+        out = apply_bubble(r, 0.05, 0.05)        # half = ceil(atan(0.025)/0.05) = 1
+        np.testing.assert_allclose(out, [0, 0, 5, 0, 0, 0, 5, 5])
+
+    def test_edge_closest_clipped(self):
+        r = np.full(200, 5.0)
+        r[0] = 0.5
+        out = apply_bubble(r, INC, 0.2)          # half = ceil(atan(0.4)/INC) = 88
+        np.testing.assert_allclose(out[:89], 0.0)
+        np.testing.assert_allclose(out[89:], 5.0)
+
+    def test_very_close_blocks_everything(self):
+        r = np.full(100, 5.0)
+        r[50] = 0.01
+        out = apply_bubble(r, INC, 0.2)          # atan(20) ~ 87 deg >> 25 deg of beams
+        self.assertTrue(np.all(out == 0.0))
+
+    def test_all_zero_and_empty(self):
+        np.testing.assert_allclose(apply_bubble(np.zeros(5), INC, 0.2), 0.0)
+        self.assertEqual(apply_bubble(np.zeros(0), INC, 0.2).size, 0)
+
+    def test_input_not_modified(self):
+        r = np.array([5.0, 1.0, 5.0])
+        apply_bubble(r, INC, 0.2)
+        np.testing.assert_allclose(r, [5.0, 1.0, 5.0])
+
+
+class MaxGapTest(unittest.TestCase):
+    def test_longest_run(self):
+        r = np.array([3, 3, 0, 3, 3, 3, 0.5, 3], dtype=float)
+        self.assertEqual(max_gap(r, 1.0), (3, 5))
+
+    def test_tie_takes_first(self):
+        r = np.array([3, 3, 0, 3, 3], dtype=float)
+        self.assertEqual(max_gap(r, 1.0), (0, 1))
+
+    def test_threshold_is_strict(self):
+        self.assertIsNone(max_gap(np.array([1.0, 1.0]), 1.0))
+
+    def test_whole_array_free(self):
+        self.assertEqual(max_gap(np.full(721, 5.0), 1.0), (0, 720))
+
+    def test_run_at_end(self):
+        r = np.array([0, 0, 2, 2, 2], dtype=float)
+        self.assertEqual(max_gap(r, 1.0), (2, 4))
+
+    def test_one_beam_and_empty(self):
+        self.assertEqual(max_gap(np.array([2.0]), 1.0), (0, 0))
+        self.assertIsNone(max_gap(np.zeros(0), 1.0))
+        self.assertIsNone(max_gap(np.zeros(10), 1.0))
+
+    def test_pipeline_box_ahead(self):
+        """Box straight ahead at 1.5 m between walls: gap must not contain 0 deg."""
+        raw = np.full(N, 6.0)
+        ang = ANGLE_MIN + np.arange(N) * INC
+        raw[np.abs(ang) < math.radians(5)] = 1.5
+        r, i0 = preprocess(raw, ANGLE_MIN, INC, 180.0, 10.0, smooth_n=3)
+        r = apply_bubble(r, INC, 0.2)
+        s, e = max_gap(r, 1.0)
+        centre = round((0 - ANGLE_MIN) / INC) - i0
+        self.assertFalse(s <= centre <= e)
+
+
+class AimIndexTest(unittest.TestCase):
+    def test_centre(self):
+        self.assertEqual(aim_index(np.ones(10), 2, 7, "centre"), 4)
+
+    def test_farthest_single_peak(self):
+        r = np.array([1, 2, 3, 6, 3, 2], dtype=float)
+        self.assertEqual(aim_index(r, 0, 5, "farthest"), 3)
+
+    def test_farthest_flat_plateau_gives_middle(self):
+        r = np.full(101, 10.0)            # open straight, every beam at max_range
+        self.assertEqual(aim_index(r, 0, 100, "farthest"), 50)
+
+    def test_farthest_plateau_within_tol(self):
+        r = np.array([1, 5.00, 5.02, 4.98, 1], dtype=float)
+        self.assertEqual(aim_index(r, 0, 4, "farthest", tol=0.05), 2)
+
+    def test_only_inside_gap(self):
+        r = np.array([9, 9, 2, 3, 2, 9], dtype=float)   # deeper beams outside gap
+        self.assertEqual(aim_index(r, 2, 4, "farthest"), 3)
+
+    def test_one_beam_gap(self):
+        self.assertEqual(aim_index(np.array([1, 4, 1.0]), 1, 1, "farthest"), 1)
+        self.assertEqual(aim_index(np.array([1, 4, 1.0]), 1, 1, "centre"), 1)
+
+    def test_gap_at_edges(self):
+        r = np.array([5, 4, 3, 2], dtype=float)
+        self.assertEqual(aim_index(r, 0, 3, "farthest"), 0)
+        self.assertEqual(aim_index(r, 3, 3, "centre"), 3)
+
+    def test_bad_input_raises(self):
+        with self.assertRaises(ValueError):
+            aim_index(np.ones(5), 0, 4, "middle")
+        with self.assertRaises(ValueError):
+            aim_index(np.ones(5), 3, 5)
+        with self.assertRaises(ValueError):
+            aim_index(np.ones(5), 4, 2)
+        with self.assertRaises(ValueError):
+            aim_index(np.zeros(0), 0, 0)
+
+    def test_pipeline_aims_away_from_box(self):
+        """Box straight ahead: the aim beam is not near 0 deg."""
+        raw = np.full(N, 6.0)
+        ang = ANGLE_MIN + np.arange(N) * INC
+        raw[np.abs(ang) < math.radians(5)] = 1.5
+        r, i0 = preprocess(raw, ANGLE_MIN, INC, 180.0, 10.0, smooth_n=3)
+        r = apply_bubble(r, INC, 0.2)
+        s, e = max_gap(r, 1.0)
+        i = aim_index(r, s, e, "farthest")
+        self.assertGreater(abs(ANGLE_MIN + (i0 + i) * INC), math.radians(10))
+
+
+class SteerTest(unittest.TestCase):
+    MAX = 0.10   # car limit (rad), BUILD_TRACK until S0.4 says otherwise
+
+    def straight_index(self):
+        return round((0.0 - ANGLE_MIN) / INC)      # beam 540 of 1081
+
+    def test_straight_ahead_is_zero(self):
+        self.assertAlmostEqual(steer_from_index(self.straight_index(), ANGLE_MIN, INC, self.MAX), 0.0, places=9)
+
+    def test_small_left_not_clamped(self):
+        i = self.straight_index() + 20           # +5 deg = +0.0873 rad
+        self.assertAlmostEqual(steer_from_index(i, ANGLE_MIN, INC, self.MAX), math.radians(5), places=9)
+
+    def test_small_right_not_clamped(self):
+        i = self.straight_index() - 20
+        self.assertAlmostEqual(steer_from_index(i, ANGLE_MIN, INC, self.MAX), -math.radians(5), places=9)
+
+    def test_left_clamped(self):
+        self.assertEqual(steer_from_index(N - 1, ANGLE_MIN, INC, self.MAX), self.MAX)
+
+    def test_right_clamped(self):
+        self.assertEqual(steer_from_index(0, ANGLE_MIN, INC, self.MAX), -self.MAX)
+
+    def test_exactly_at_limit(self):
+        self.assertAlmostEqual(steer_from_index(0, 0.10, INC, self.MAX), 0.10, places=12)
+
+    def test_sim_limit_wider(self):
+        i = self.straight_index() + 40           # +10 deg = 0.1745 rad
+        self.assertAlmostEqual(steer_from_index(i, ANGLE_MIN, INC, 0.4189), math.radians(10), places=9)
+
+    def test_bad_limit_raises(self):
+        with self.assertRaises(ValueError):
+            steer_from_index(0, ANGLE_MIN, INC, 0.0)
+
+    def test_pipeline_box_ahead_steers_away_within_limit(self):
+        raw = np.full(N, 6.0)
+        ang = ANGLE_MIN + np.arange(N) * INC
+        raw[np.abs(ang) < math.radians(5)] = 1.5
+        raw[ang < math.radians(-40)] = 0.8        # close wall on the right
+        r, i0 = preprocess(raw, ANGLE_MIN, INC, 180.0, 10.0, smooth_n=3)
+        r = apply_bubble(r, INC, 0.2)
+        s, e = max_gap(r, 1.0)
+        steer = steer_from_index(i0 + aim_index(r, s, e), ANGLE_MIN, INC, self.MAX)
+        self.assertEqual(steer, self.MAX)        # wall right, box ahead -> full left
+
+
+class SpeedRuleTest(unittest.TestCase):
+    # car-like values: 0.5..1.0 m/s, stop < 0.4 m, full speed beyond 2 m, steer limit 0.10 rad
+    K = dict(v_min=0.5, v_max=1.0, stop_dist=0.4, slow_dist=2.0, max_steer=0.10)
+
+    def v(self, steer, closest, **kw):
+        return speed_rule(steer, closest, **{**self.K, **kw})
+
+    def test_straight_and_far_is_vmax(self):
+        self.assertAlmostEqual(self.v(0.0, 5.0), 1.0)
+
+    def test_full_steer_is_vmin(self):
+        self.assertAlmostEqual(self.v(0.10, 5.0), 0.5)
+        self.assertAlmostEqual(self.v(-0.10, 5.0), 0.5)
+
+    def test_half_steer_is_halfway(self):
+        self.assertAlmostEqual(self.v(0.05, 5.0), 0.75)
+
+    def test_steer_beyond_limit_capped(self):
+        self.assertAlmostEqual(self.v(0.3, 5.0), 0.5)
+
+    def test_close_obstacle_slows(self):
+        self.assertAlmostEqual(self.v(0.0, 1.2), 0.75)   # halfway between 0.4 and 2.0
+        self.assertAlmostEqual(self.v(0.0, 0.4), 0.5)    # exactly at stop_dist -> v_min
+
+    def test_takes_smaller_cap(self):
+        self.assertAlmostEqual(self.v(0.08, 1.2), 0.6)   # turn cap 0.6 < dist cap 0.75
+
+    def test_stop_inside_stop_dist(self):
+        self.assertEqual(self.v(0.0, 0.39), 0.0)
+
+    def test_unknown_or_blocked_stops(self):
+        self.assertEqual(self.v(0.0, float("nan")), 0.0)
+        self.assertEqual(self.v(0.0, 0.0), 0.0)
+        self.assertEqual(self.v(0.0, -1.0), 0.0)
+
+    def test_inf_closest_is_far(self):
+        self.assertAlmostEqual(self.v(0.0, float("inf")), 1.0)
+
+    def test_never_above_vmax(self):
+        self.assertLessEqual(self.v(0.0, 100.0), 1.0)
+
+    def test_bad_params_raise(self):
+        for bad in (dict(v_min=1.5), dict(v_min=-0.1), dict(stop_dist=2.0), dict(stop_dist=0.0),
+                    dict(max_steer=0.0)):
+            with self.assertRaises(ValueError):
+                self.v(0.0, 5.0, **bad)
+
+
+if __name__ == "__main__":
+    unittest.main()
