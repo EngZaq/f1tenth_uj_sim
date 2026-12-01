@@ -1,0 +1,19 @@
+# Obstacle detector parameters for the REAL CAR (LakiBeam).
+# NOT TUNED YET: copied from the simulator. Must be checked on a real bag with
+# boxes before use (see BUILD_TRACK.md). Things that will likely change:
+#   min_points       depends on the LakiBeam's angular resolution (beams per degree)
+#   occlusion_margin real range noise is larger than the simulator's 1 cm
+#   max_abs_bearing_deg  check the LakiBeam's real field of view and blind sector
+obstacle_detector:
+  ros__parameters:
+    scan_topic: /scan
+    obstacles_topic: /obstacles
+    max_detect_range: 4.0
+    seg_d0: 0.10
+    seg_k: 5.0
+    min_points: 6
+    min_size: 0.05
+    max_size: 0.60
+    occlusion_margin: 0.15
+    neighbour_search: 5
+    max_abs_bearing_deg: 100.0

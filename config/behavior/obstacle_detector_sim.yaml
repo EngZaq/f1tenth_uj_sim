@@ -1,0 +1,17 @@
+# Obstacle detector parameters for the SIMULATOR (1081 beams, 0.25 deg, noise 1 cm).
+# Tuned 16 Nov 2026 on ray-cast scans of uj_technical_loop_v1 with 25 cm boxes:
+#   0.1 % false detections (1 of 1059 scans), 97 % of boxes 0.5-3 m ahead found.
+# Write floats WITH a decimal point (5.0, not 5): ROS rejects an int for a float parameter.
+obstacle_detector:
+  ros__parameters:
+    scan_topic: /scan
+    obstacles_topic: /obstacles
+    max_detect_range: 5.0      # m
+    seg_d0: 0.10               # m, split threshold = seg_d0 + seg_k * r * angle_increment
+    seg_k: 5.0
+    min_points: 6              # beams; a 25 cm box at 5 m still gives about 11
+    min_size: 0.05             # m
+    max_size: 0.60             # m; longer = wall
+    occlusion_margin: 0.15     # m, depth step needed on both sides of an obstacle
+    neighbour_search: 5        # beams
+    max_abs_bearing_deg: 100.0 # only obstacles in front
