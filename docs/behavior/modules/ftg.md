@@ -6,7 +6,7 @@ Purpose: steer into the largest free gap in the LiDAR scan. No map or localizati
 Code: `tools/behavior/ftg_core.py` (NumPy, no ROS) · tests: `tests/behavior/test_ftg_core.py`
 Stage status: sim – · bag – · shadow – · car –
 
-Pipeline per scan: `preprocess` → `apply_bubble` → `max_gap` → `aim_index` → `steer_from_index` → `speed_rule`.
+Pipeline per scan (`ftg_step`): `preprocess` → `apply_bubble` → `max_gap` → `aim_index` → `steer_from_index` → `speed_rule`.
 
 ## Functions
 
@@ -40,13 +40,40 @@ Pipeline per scan: `preprocess` → `apply_bubble` → `max_gap` → `aim_index`
 - Why: the real car can only steer ±0.10 rad, so when it wants a sharp turn it must slow down to make it. A close obstacle needs time to steer away. Taking the smaller cap means either reason alone is enough to slow down. `slow_dist` and `max_steer` were added to the planned signature so both ramps are parameters, not hidden constants.
 - Tests (1 Dec, workspace): 11 cases: straight and far gives v_max, full steering either side gives v_min, half steering is halfway, steering beyond the limit is capped, close obstacle slows, smaller cap wins, inside stop_dist stops, NaN / 0 / negative closest stops, inf closest counts as far, never above v_max, bad parameters raise.
 
+### `ftg_step(ranges, angle_min, inc, p: FtgParams) -> FtgResult` (part of N1)
+- Runs one scan through F1 to F6 and returns steering, speed, aim beam, gap (in original scan indices) and the closest range ahead. With no usable beam or no free gap, it returns speed 0 and steering 0. All node logic lives here, so it can be tested without ROS.
+- **Closest ahead only.** The speed rule uses the closest beam within ±`speed_fov_deg`/2 (40° total), not the whole field of view. Otherwise the side walls of a 1.6 m track (0.8 m away) would hold the car at low speed on every straight (decision 002).
+- Tests (1 Dec, workspace): 10 cases: straight corridor gives straight at full speed, box beside does not slow, box ahead with wall right gives full left and slower, wall close ahead stops, box close ahead stops, all NaN stops, empty scan stops, no free gap stops, gap/aim in original indices, steering never above the limit.
+
+## Node (N1): `tools/behavior/ftg_node.py`
+```
+/scan (LaserScan) ──► ftg ──► drive_topic (AckermannDriveStamped)   sim /drive · car /drive_shadow → later /drive_auto
+                         └──► /ftg/markers (MarkerArray)            green sphere = aim, blue cubes = gap ends
+```
+- Converts messages only; the logic is `ftg_step`. Safety: if no scan arrives for `scan_timeout` (0.25 s), it publishes speed 0; on Ctrl-C it publishes one stop command.
+- Every `FtgParams` field is a ROS parameter and can be changed live (`ros2 param set /ftg v_max 1.5`). Invalid values (v_min > v_max, stop_dist ≥ slow_dist, unknown aim_mode) are rejected.
+- Checked in the workspace against stand-in ROS classes (1 Dec): corridor with a box 1.5 m ahead gives steer +0.079 rad, speed 0.61 m/s, 3 markers; a 1 s scan gap gives speed 0; a bad parameter is rejected and a good one accepted. **Not yet run under real ROS.**
+
+### Parameters: sim vs car
+| Parameter | Sim (`ftg_sim.yaml`) | Car (`ftg_car.yaml`) | Why |
+|---|---|---|---|
+| drive_topic | `/drive` | `/drive_shadow` | car: shadow first; `/drive_auto` only behind drive_gate (S0.3); never `/drive` |
+| max_steer | 0.10 rad | 0.10 rad | real limit used in sim too (decision 002) |
+| v_min / v_max | 0.5 / 1.0 m/s | 0.4 / 0.8 m/s | first car runs slower; raise after a full pass |
+| stop_dist | 0.4 m | 0.5 m | more margin for real braking |
+| car_radius | 0.25 m | 0.25 m | half-width 0.155 + margin |
+| others | same | same | fov 180°, max_range 10, smooth 5, min_free 1.0, farthest, speed_fov 40° |
+
+Car assumptions to check (S0.2, S0.4): scan topic `/scan`; LiDAR mounted facing forward (yaw 0); steering limit still 0.10 rad.
+
 ## Test evidence
 | Date | Where | Functions | Result |
 |---|---|---|---|
 | 28 Nov | Ahmad's laptop | F1–F3 | `24 passed in 0.18s` |
 | 1 Dec | Ahmad's laptop | F1–F4 | `33 passed` |
 | 1 Dec | Ahmad's laptop | F1–F5 | `42 passed in 0.14s` |
-| 1 Dec | workspace | F1–F6 | `53 passed` |
+| 1 Dec | Ahmad's laptop | F1–F6 | reported done (output not pasted) |
+| 1 Dec | workspace | F1–F6 + ftg_step | `63 passed` |
 
 ## Known limits (so far)
 - A car radius set too small lets the car aim at gaps it cannot pass. On the car, the radius must include a safety margin (car width 0.31 m means 0.155 m half-width, plus margin).

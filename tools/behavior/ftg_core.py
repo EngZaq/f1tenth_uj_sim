@@ -130,3 +130,57 @@ def speed_rule(steer, closest, v_min, v_max, stop_dist, slow_dist, max_steer):
     near = min((c - stop_dist) / (slow_dist - stop_dist), 1.0)
     v_dist = v_min + (v_max - v_min) * near
     return float(min(v_turn, v_dist))
+
+
+# --------------------------------------------------------------------------- N1
+from dataclasses import dataclass  # noqa: E402
+
+
+@dataclass
+class FtgParams:
+    """Every field becomes a ROS parameter of ftg_node with the same name."""
+    fov_deg: float = 180.0      # front field of view used
+    max_range: float = 10.0     # m, inf / far beams clipped to this
+    smooth_n: int = 5           # beams, moving-average window
+    car_radius: float = 0.25    # m, bubble radius (half-width 0.155 + margin)
+    min_free: float = 1.0       # m, beam counts as free beyond this
+    aim_mode: str = "farthest"  # "farthest" or "centre"
+    aim_tol: float = 0.05       # m, see aim_index
+    max_steer: float = 0.10     # rad, car limit
+    v_min: float = 0.5          # m/s
+    v_max: float = 1.0          # m/s
+    stop_dist: float = 0.4      # m
+    slow_dist: float = 2.0      # m
+    speed_fov_deg: float = 40.0 # only beams within +-speed_fov/2 count as "closest" for speed
+
+
+@dataclass
+class FtgResult:
+    steer: float        # rad, + = left
+    speed: float        # m/s, 0 = stop
+    aim: int            # aim beam index in the ORIGINAL scan, -1 if none
+    gap: tuple          # (start, end) in the ORIGINAL scan, () if none
+    closest: float      # m, closest valid range ahead (within speed_fov_deg), 0 if none
+
+
+def ftg_step(ranges, angle_min, inc, p):
+    """One scan -> one command: F1 ... F6 in order. No ROS.
+
+    No usable beam or no free gap -> speed 0, steer 0.
+    """
+    r, i0 = preprocess(ranges, angle_min, inc, p.fov_deg, p.max_range, p.smooth_n)
+    if r.size == 0:
+        return FtgResult(0.0, 0.0, -1, (), 0.0)
+    ang = angle_min + (i0 + np.arange(r.size)) * inc
+    ahead = r[(np.abs(ang) <= np.radians(p.speed_fov_deg) / 2.0) & (r > 0)]
+    closest = float(ahead.min()) if ahead.size else 0.0
+    if closest == 0.0:
+        return FtgResult(0.0, 0.0, -1, (), closest)
+    gap = max_gap(apply_bubble(r, inc, p.car_radius), p.min_free)
+    if gap is None:
+        return FtgResult(0.0, 0.0, -1, (), closest)
+    s, e = gap
+    a = aim_index(r, s, e, p.aim_mode, p.aim_tol)
+    steer = steer_from_index(i0 + a, angle_min, inc, p.max_steer)
+    speed = speed_rule(steer, closest, p.v_min, p.v_max, p.stop_dist, p.slow_dist, p.max_steer)
+    return FtgResult(steer, speed, i0 + a, (i0 + s, i0 + e), closest)

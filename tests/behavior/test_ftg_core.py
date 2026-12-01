@@ -9,8 +9,8 @@ import numpy as np
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/behavior"))
-from ftg_core import (aim_index, apply_bubble, max_gap, preprocess,  # noqa: E402
-                      speed_rule, steer_from_index)
+from ftg_core import (FtgParams, aim_index, apply_bubble, ftg_step,  # noqa: E402
+                      max_gap, preprocess, speed_rule, steer_from_index)
 
 INC = math.radians(0.25)          # LakiBeam-like spacing
 ANGLE_MIN = math.radians(-135.0)  # 270 deg scan, 1081 beams
@@ -292,6 +292,81 @@ class SpeedRuleTest(unittest.TestCase):
                     dict(max_steer=0.0)):
             with self.assertRaises(ValueError):
                 self.v(0.0, 5.0, **bad)
+
+
+class FtgStepTest(unittest.TestCase):
+    P = FtgParams()
+
+    def scan(self):
+        return np.full(N, 6.0), ANGLE_MIN + np.arange(N) * INC
+
+    def corridor(self, half_width=0.8):
+        ang = ANGLE_MIN + np.arange(N) * INC
+        with np.errstate(divide="ignore"):
+            return np.minimum(half_width / np.abs(np.sin(ang)), 10.0), ang
+
+    def test_straight_corridor_goes_straight(self):
+        """Walls 0.8 m left and right: aim straight ahead at full speed (walls are beside, not ahead)."""
+        raw, _ = self.corridor()
+        out = ftg_step(raw, ANGLE_MIN, INC, self.P)
+        self.assertLess(abs(out.steer), math.radians(0.5))
+        self.assertGreater(out.closest, self.P.slow_dist)      # 0.8 / sin(20 deg) = 2.34 m
+        self.assertAlmostEqual(out.speed, self.P.v_max)
+
+    def test_box_ahead_wall_right_turns_left_and_slows(self):
+        raw, ang = self.scan()
+        raw[np.abs(ang) < math.radians(5)] = 1.5
+        raw[ang < math.radians(-40)] = 0.8
+        out = ftg_step(raw, ANGLE_MIN, INC, self.P)
+        self.assertEqual(out.steer, self.P.max_steer)
+        self.assertLess(out.speed, self.P.v_max)
+        self.assertGreater(out.speed, 0.0)
+
+    def test_wall_close_ahead_stops(self):
+        raw, _ = self.scan()
+        raw[:] = 0.3
+        out = ftg_step(raw, ANGLE_MIN, INC, self.P)
+        self.assertEqual(out.speed, 0.0)
+
+    def test_box_beside_does_not_slow(self):
+        raw, ang = self.corridor()
+        raw[np.abs(ang - math.radians(60)) < math.radians(3)] = 0.6   # box beside, 60 deg left
+        out = ftg_step(raw, ANGLE_MIN, INC, self.P)
+        self.assertLess(abs(out.steer), math.radians(0.5))
+        self.assertAlmostEqual(out.speed, self.P.v_max)
+
+    def test_box_close_ahead_stops(self):
+        raw, ang = self.scan()
+        raw[np.abs(ang) < math.radians(5)] = 0.3
+        self.assertEqual(ftg_step(raw, ANGLE_MIN, INC, self.P).speed, 0.0)
+
+    def test_all_nan_stops(self):
+        out = ftg_step(np.full(N, np.nan), ANGLE_MIN, INC, self.P)
+        self.assertEqual((out.speed, out.steer, out.aim), (0.0, 0.0, -1))
+
+    def test_empty_scan_stops(self):
+        out = ftg_step(np.zeros(0), ANGLE_MIN, INC, self.P)
+        self.assertEqual((out.speed, out.aim, out.gap), (0.0, -1, ()))
+
+    def test_no_free_gap_stops(self):
+        raw, _ = self.scan()
+        raw[:] = 0.9           # beyond stop_dist but nothing beyond min_free
+        out = ftg_step(raw, ANGLE_MIN, INC, self.P)
+        self.assertEqual(out.speed, 0.0)
+
+    def test_gap_and_aim_in_original_indices(self):
+        raw, ang = self.scan()
+        raw[ang > math.radians(10)] = 0.8        # left side blocked
+        out = ftg_step(raw, ANGLE_MIN, INC, self.P)
+        s, e = out.gap
+        self.assertTrue(s <= out.aim <= e)
+        self.assertLess(ANGLE_MIN + out.aim * INC, math.radians(10))
+
+    def test_steer_never_above_limit(self):
+        raw, ang = self.scan()
+        raw[ang < math.radians(60)] = 0.8        # only far left is free
+        out = ftg_step(raw, ANGLE_MIN, INC, self.P)
+        self.assertLessEqual(abs(out.steer), self.P.max_steer)
 
 
 if __name__ == "__main__":

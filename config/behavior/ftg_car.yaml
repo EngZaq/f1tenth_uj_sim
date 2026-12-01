@@ -1,0 +1,26 @@
+# Follow-the-Gap parameters for the REAL CAR.
+# SAFETY: drive_topic is /drive_shadow (nothing listens: shadow mode, motor never moves).
+# Change it to /drive_auto ONLY after drive_gate (SPRINT S0.3) exists and the pre-run
+# safety table passes. NEVER set it to /drive.
+# To check on the car before use (SPRINT S0.2 / S0.4):
+#   scan_topic and the laser mounting (yaw 0 assumed: beam 0 rad = straight ahead)
+#   max_steer   after the 18 Nov steering fix (0.10 rad until the team confirms)
+ftg:
+  ros__parameters:
+    scan_topic: /scan
+    drive_topic: /drive_shadow
+    marker_topic: /ftg/markers
+    scan_timeout: 0.25
+    fov_deg: 180.0
+    max_range: 10.0
+    smooth_n: 5
+    car_radius: 0.25
+    min_free: 1.0
+    aim_mode: farthest
+    aim_tol: 0.05
+    max_steer: 0.10
+    v_min: 0.4
+    v_max: 0.8                   # first low-speed runs; raise only after a full pass
+    stop_dist: 0.5
+    slow_dist: 2.0
+    speed_fov_deg: 40.0

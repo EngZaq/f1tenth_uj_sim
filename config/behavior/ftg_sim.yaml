@@ -1,0 +1,23 @@
+# Follow-the-Gap parameters for the SIMULATOR.
+# Deliberately uses the REAL CAR limits (steering +-0.10 rad, speed <= 1 m/s), so a
+# lap that works here is a lap the car can physically drive. Only topics differ from the car file.
+# Write floats WITH a decimal point (5.0, not 5): ROS rejects an int for a float parameter.
+ftg:
+  ros__parameters:
+    scan_topic: /scan
+    drive_topic: /drive          # simulator drives directly
+    marker_topic: /ftg/markers
+    scan_timeout: 0.25           # s, no scan -> speed 0
+    fov_deg: 180.0
+    max_range: 10.0
+    smooth_n: 5
+    car_radius: 0.25             # m, half-width 0.155 + 0.095 margin
+    min_free: 1.0                # m
+    aim_mode: farthest
+    aim_tol: 0.05
+    max_steer: 0.10              # rad, real car limit
+    v_min: 0.5
+    v_max: 1.0
+    stop_dist: 0.4
+    slow_dist: 2.0
+    speed_fov_deg: 40.0
