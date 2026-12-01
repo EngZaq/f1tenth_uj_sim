@@ -1,6 +1,6 @@
 # Follow-the-Gap parameters for the SIMULATOR.
-# Deliberately uses the REAL CAR limits (steering +-0.10 rad, speed <= 1 m/s), so a
-# lap that works here is a lap the car can physically drive. Only topics differ from the car file.
+# Uses the SIMULATOR steering limit (0.4189 rad) since 1 Dec: with the old 0.10 rad no
+# planner can turn the sim track's 1.05 m corners (decision 003). Speed stays <= 1 m/s.
 # Write floats WITH a decimal point (5.0, not 5): ROS rejects an int for a float parameter.
 ftg:
   ros__parameters:
@@ -15,9 +15,9 @@ ftg:
     min_free: 1.0                # m
     aim_mode: farthest
     aim_tol: 0.05
-    max_steer: 0.10              # rad, real car limit
+    max_steer: 0.4189            # rad, simulator limit (decision 003); car limit is in ftg_car.yaml
     v_min: 0.5
     v_max: 1.0
     stop_dist: 0.4
     slow_dist: 2.0
-    speed_fov_deg: 40.0
+    path_half_width: 0.20        # m, car half-width 0.155 + 0.045 margin

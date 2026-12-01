@@ -23,4 +23,4 @@ ftg:
     v_max: 0.8                   # first low-speed runs; raise only after a full pass
     stop_dist: 0.5
     slow_dist: 2.0
-    speed_fov_deg: 40.0
+    path_half_width: 0.20        # m, car half-width 0.155 + 0.045 margin

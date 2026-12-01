@@ -4,9 +4,9 @@ Report: 3.7.4 · Req: F3, F4
 
 Purpose: steer into the largest free gap in the LiDAR scan. No map or localization needed, so the car can always fall back to it.
 Code: `tools/behavior/ftg_core.py` (NumPy, no ROS) · tests: `tests/behavior/test_ftg_core.py`
-Stage status: sim – · bag – · shadow – · car –
+Stage status: sim ▶ (offline laps ✔, Gym run 2 pending) · bag – · shadow – · car –
 
-Pipeline per scan (`ftg_step`): `preprocess` → `apply_bubble` → `max_gap` → `aim_index` → `steer_from_index` → `speed_rule`.
+Pipeline per scan (`ftg_step`): `preprocess` → `extend_disparities` → `apply_bubble` → `max_gap` → `aim_index` → `steer_from_index` → `speed_rule`.
 
 ## Functions
 
@@ -19,6 +19,11 @@ Pipeline per scan (`ftg_step`): `preprocess` → `apply_bubble` → `max_gap` �
 - Finds the closest beam with range > 0 and zeros every beam within ±ceil(atan(car_radius / d) / inc) of it. Returns a new array.
 - Why: an angular half-width atan(R/d) covers the car's width at the obstacle's distance, so the bubble shrinks with distance. A fixed beam count would be too wide far away and too narrow close up.
 - Tests (28 Nov, workspace): 7 cases: width = formula (46 beams for R = 0.2 m at 1 m), farther gives a smaller bubble, existing zeros ignored, closest beam at the array edge, very close obstacle blocks all, all-zero or empty input, input not modified.
+
+### F2b `extend_disparities(r, inc, half_width, threshold) -> r` (added 1 Dec)
+- At every corner edge (neighbouring beams differ by more than `threshold`), copies the nearer range over the beams that cover `half_width` on the far side. It only ever lowers ranges.
+- Why: the deepest beam of a gap usually sits right at the inside edge of a corner. Aiming there made the car clip the corner in sim run 1. This is the standard F1TENTH "disparity extender" (decision 003). It loops over edges (a handful per scan), not over beams.
+- Tests (1 Dec, workspace): 8 cases: edge extended on both sides with the right beam count (57 beams at 1 m for 0.25 m), small steps untouched, only lowers, zero-range edge ignored, empty/one beam, input not modified, aim moves away from a corner edge.
 
 ### F3 `max_gap(r, min_free) -> (start, end) | None`
 - Returns the start and end index (inclusive) of the longest run of beams with range > `min_free`. Ties go to the first run (rightmost). Returns None if no beam is free.
@@ -42,8 +47,9 @@ Pipeline per scan (`ftg_step`): `preprocess` → `apply_bubble` → `max_gap` �
 
 ### `ftg_step(ranges, angle_min, inc, p: FtgParams) -> FtgResult` (part of N1)
 - Runs one scan through F1 to F6 and returns steering, speed, aim beam, gap (in original scan indices) and the closest range ahead. With no usable beam or no free gap, it returns speed 0 and steering 0. All node logic lives here, so it can be tested without ROS.
-- **Closest ahead only.** The speed rule uses the closest beam within ±`speed_fov_deg`/2 (40° total), not the whole field of view. Otherwise the side walls of a 1.6 m track (0.8 m away) would hold the car at low speed on every straight (decision 002).
-- Tests (1 Dec, workspace): 10 cases: straight corridor gives straight at full speed, box beside does not slow, box ahead with wall right gives full left and slower, wall close ahead stops, box close ahead stops, all NaN stops, empty scan stops, no free gap stops, gap/aim in original indices, steering never above the limit.
+- **Closest in the car's path.** Speed uses the forward distance to the nearest point inside the car's straight path (|y| ≤ `path_half_width` = 0.20 m). The first version (decision 002) used every beam within ±20°; in corners that cone saw the side wall and stopped the car for good (sim run 1). Replaced on 1 Dec (decision 003).
+- Default aim is `centre` since 1 Dec: `farthest` stalled at every start in the offline laps (decision 003).
+- Tests (1 Dec, workspace): 10 cases: straight corridor gives straight at full speed, box beside steers away and keeps moving, box ahead with wall right gives full left and slower, wall close ahead stops, box close ahead stops, all NaN stops, empty scan stops, no free gap stops, gap/aim in original indices, steering never above the limit.
 
 ## Node (N1): `tools/behavior/ftg_node.py`
 ```
@@ -58,11 +64,11 @@ Pipeline per scan (`ftg_step`): `preprocess` → `apply_bubble` → `max_gap` �
 | Parameter | Sim (`ftg_sim.yaml`) | Car (`ftg_car.yaml`) | Why |
 |---|---|---|---|
 | drive_topic | `/drive` | `/drive_shadow` | car: shadow first; `/drive_auto` only behind drive_gate (S0.3); never `/drive` |
-| max_steer | 0.10 rad | 0.10 rad | real limit used in sim too (decision 002) |
+| max_steer | 0.4189 rad (sim limit) | 0.10 rad until S0.4 | 0.10 cannot lap the sim track; car value from the turning-circle test (decision 003) |
 | v_min / v_max | 0.5 / 1.0 m/s | 0.4 / 0.8 m/s | first car runs slower; raise after a full pass |
 | stop_dist | 0.4 m | 0.5 m | more margin for real braking |
 | car_radius | 0.25 m | 0.25 m | half-width 0.155 + margin |
-| others | same | same | fov 180°, max_range 10, smooth 5, min_free 1.0, farthest, speed_fov 40° |
+| others | same | same | fov 180°, max_range 10, smooth 5, min_free 1.0, centre aim, path_half_width 0.20, disparity 0.3 / 0.25 m |
 
 Car assumptions to check (S0.2, S0.4): scan topic `/scan`; LiDAR mounted facing forward (yaw 0); steering limit still 0.10 rad.
 
@@ -73,7 +79,10 @@ Car assumptions to check (S0.2, S0.4): scan topic `/scan`; LiDAR mounted facing 
 | 1 Dec | Ahmad's laptop | F1–F4 | `33 passed` |
 | 1 Dec | Ahmad's laptop | F1–F5 | `42 passed in 0.14s` |
 | 1 Dec | Ahmad's laptop | F1–F6 | reported done (output not pasted) |
-| 1 Dec | workspace | F1–F6 + ftg_step | `63 passed` |
+| 1 Dec | Ahmad's laptop | F1–F6 + ftg_step | `63 passed in 0.15s` |
+| 1 Dec | Gym sim run 1 | node, 0.10 rad, farthest | ✘ stopped 0.09 m from a wall after ~3 s (node ~30 Hz, ~0.9 ms/scan) |
+| 1 Dec | offline laps | decision 003 version | lap 4/4 starts for max_steer ≥ 0.15 rad; stall at 0.10 (`results/ftg-offline-laps.md`) |
+| 1 Dec | workspace | F1–F6, F2b, ftg_step | `71 passed` |
 
 ## Known limits (so far)
 - A car radius set too small lets the car aim at gaps it cannot pass. On the car, the radius must include a safety margin (car width 0.31 m means 0.155 m half-width, plus margin).

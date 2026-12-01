@@ -59,6 +59,34 @@ def apply_bubble(r, inc, car_radius):
     return r
 
 
+def extend_disparities(r, inc, half_width, threshold):
+    """F2b: at every corner edge (neighbour beams differ by > threshold m), copy the
+    NEARER range over the beams on the far side, as many as cover `half_width` at
+    that distance (ceil(atan(half_width / near) / inc)). Only lowers ranges.
+
+    Why: the deepest beam of a gap is usually right at the edge of a corner; aiming
+    there makes the car clip the corner. After this step, beams within one
+    half-width of an edge look as close as the edge itself.
+    Loops over edges (a handful per scan), not over beams. Returns a new array.
+    """
+    r = np.asarray(r, dtype=float)
+    out = r.copy()
+    if r.size < 2 or inc <= 0:
+        return out
+    jumps = np.flatnonzero(np.abs(np.diff(r)) > threshold)
+    for i in jumps:
+        near = min(r[i], r[i + 1])
+        if near <= 0:
+            continue
+        n = int(np.ceil(np.arctan2(half_width, near) / inc))
+        if r[i + 1] > r[i]:                      # far side has higher indices
+            sl = slice(i + 1, min(r.size, i + 1 + n))
+        else:                                    # far side has lower indices
+            sl = slice(max(0, i - n + 1), i + 1)
+        out[sl] = np.minimum(out[sl], near)
+    return out
+
+
 def max_gap(r, min_free):
     """F3: start and end index (inclusive) of the longest run of beams with
     range > min_free. Ties: the first run (rightmost). None if no free beam.
@@ -144,14 +172,16 @@ class FtgParams:
     smooth_n: int = 5           # beams, moving-average window
     car_radius: float = 0.25    # m, bubble radius (half-width 0.155 + margin)
     min_free: float = 1.0       # m, beam counts as free beyond this
-    aim_mode: str = "farthest"  # "farthest" or "centre"
+    aim_mode: str = "centre"    # "centre" or "farthest" (farthest stalls on the team track, decision 003)
     aim_tol: float = 0.05       # m, see aim_index
     max_steer: float = 0.10     # rad, car limit
     v_min: float = 0.5          # m/s
     v_max: float = 1.0          # m/s
     stop_dist: float = 0.4      # m
     slow_dist: float = 2.0      # m
-    speed_fov_deg: float = 40.0 # only beams within +-speed_fov/2 count as "closest" for speed
+    path_half_width: float = 0.20  # m, half-width of the straight corridor ahead that counts for speed
+    disparity_threshold: float = 0.3  # m, range jump that marks a corner edge (0 = off)
+    disparity_half_width: float = 0.25  # m, how far an edge is extended (half-width + margin)
 
 
 @dataclass
@@ -160,22 +190,28 @@ class FtgResult:
     speed: float        # m/s, 0 = stop
     aim: int            # aim beam index in the ORIGINAL scan, -1 if none
     gap: tuple          # (start, end) in the ORIGINAL scan, () if none
-    closest: float      # m, closest valid range ahead (within speed_fov_deg), 0 if none
+    closest: float      # m, forward distance to the nearest point inside the car's path, 0 if blocked/unknown
 
 
 def ftg_step(ranges, angle_min, inc, p):
     """One scan -> one command: F1 ... F6 in order. No ROS.
 
+    Speed uses the forward distance to the nearest point inside the car's straight
+    path (|y| <= path_half_width), not every beam ahead: walls beside the path, and
+    the wall at the side of a corner, do not stop the car (decision 003).
     No usable beam or no free gap -> speed 0, steer 0.
     """
     r, i0 = preprocess(ranges, angle_min, inc, p.fov_deg, p.max_range, p.smooth_n)
     if r.size == 0:
         return FtgResult(0.0, 0.0, -1, (), 0.0)
     ang = angle_min + (i0 + np.arange(r.size)) * inc
-    ahead = r[(np.abs(ang) <= np.radians(p.speed_fov_deg) / 2.0) & (r > 0)]
-    closest = float(ahead.min()) if ahead.size else 0.0
-    if closest == 0.0:
-        return FtgResult(0.0, 0.0, -1, (), closest)
+    x, y = r * np.cos(ang), r * np.sin(ang)
+    in_path = (r > 0) & (x > 0) & (np.abs(y) <= p.path_half_width)
+    if not (r > 0).any():
+        return FtgResult(0.0, 0.0, -1, (), 0.0)
+    closest = float(x[in_path].min()) if in_path.any() else p.max_range
+    if p.disparity_threshold > 0:
+        r = extend_disparities(r, inc, p.disparity_half_width, p.disparity_threshold)
     gap = max_gap(apply_bubble(r, inc, p.car_radius), p.min_free)
     if gap is None:
         return FtgResult(0.0, 0.0, -1, (), closest)

@@ -9,8 +9,8 @@ import numpy as np
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/behavior"))
-from ftg_core import (FtgParams, aim_index, apply_bubble, ftg_step,  # noqa: E402
-                      max_gap, preprocess, speed_rule, steer_from_index)
+from ftg_core import (FtgParams, aim_index, apply_bubble, extend_disparities,  # noqa: E402
+                      ftg_step, max_gap, preprocess, speed_rule, steer_from_index)
 
 INC = math.radians(0.25)          # LakiBeam-like spacing
 ANGLE_MIN = math.radians(-135.0)  # 270 deg scan, 1081 beams
@@ -111,6 +111,54 @@ class BubbleTest(unittest.TestCase):
         r = np.array([5.0, 1.0, 5.0])
         apply_bubble(r, INC, 0.2)
         np.testing.assert_allclose(r, [5.0, 1.0, 5.0])
+
+
+class DisparityTest(unittest.TestCase):
+    def test_edge_extended_to_far_side_higher_index(self):
+        r = np.array([1.0] * 5 + [5.0] * 300)
+        out = extend_disparities(r, INC, 0.25, 0.3)
+        n = math.ceil(math.atan2(0.25, 1.0) / INC)          # 57 beams at 1 m
+        np.testing.assert_allclose(out[5:5 + n], 1.0)
+        np.testing.assert_allclose(out[5 + n:], 5.0)
+
+    def test_edge_extended_to_far_side_lower_index(self):
+        r = np.array([5.0] * 300 + [1.0] * 5)
+        out = extend_disparities(r, INC, 0.25, 0.3)
+        n = math.ceil(math.atan2(0.25, 1.0) / INC)
+        np.testing.assert_allclose(out[300 - n:300], 1.0)
+        np.testing.assert_allclose(out[:300 - n], 5.0)
+
+    def test_small_steps_untouched(self):
+        r = np.linspace(1.0, 3.0, 200)                       # 1 cm steps
+        np.testing.assert_allclose(extend_disparities(r, INC, 0.25, 0.3), r)
+
+    def test_only_lowers(self):
+        r = np.array([2.0, 2.0, 0.5, 6.0, 6.0, 1.0, 6.0])
+        out = extend_disparities(r, 0.1, 0.25, 0.3)
+        self.assertTrue(np.all(out <= r))
+
+    def test_zero_beam_edge_ignored(self):
+        r = np.array([0.0, 5.0, 5.0, 5.0])
+        np.testing.assert_allclose(extend_disparities(r, 0.1, 0.25, 0.3), r)
+
+    def test_short_and_empty(self):
+        self.assertEqual(extend_disparities(np.zeros(0), INC, 0.25, 0.3).size, 0)
+        np.testing.assert_allclose(extend_disparities(np.array([2.0]), INC, 0.25, 0.3), [2.0])
+
+    def test_input_not_modified(self):
+        r = np.array([1.0, 5.0, 5.0])
+        extend_disparities(r, 0.1, 0.25, 0.3)
+        np.testing.assert_allclose(r, [1.0, 5.0, 5.0])
+
+    def test_aim_moves_away_from_corner_edge(self):
+        """Corner on the right: deepest beams start right at the edge. With the
+        extender the aim moves away from the edge by at least the extended width."""
+        r = np.array([0.8] * 200 + [6.0] * 200 + [1.5] * 321)
+        edge = 200
+        plain = aim_index(r, 0, r.size - 1, "farthest")
+        ext = extend_disparities(r, INC, 0.25, 0.3)
+        moved = aim_index(ext, 0, r.size - 1, "farthest")
+        self.assertGreater(moved - edge, plain - edge)
 
 
 class MaxGapTest(unittest.TestCase):
@@ -295,7 +343,7 @@ class SpeedRuleTest(unittest.TestCase):
 
 
 class FtgStepTest(unittest.TestCase):
-    P = FtgParams()
+    P = FtgParams(max_steer=0.10)
 
     def scan(self):
         return np.full(N, 6.0), ANGLE_MIN + np.arange(N) * INC
@@ -328,12 +376,12 @@ class FtgStepTest(unittest.TestCase):
         out = ftg_step(raw, ANGLE_MIN, INC, self.P)
         self.assertEqual(out.speed, 0.0)
 
-    def test_box_beside_does_not_slow(self):
+    def test_box_beside_steers_away_and_keeps_moving(self):
         raw, ang = self.corridor()
         raw[np.abs(ang - math.radians(60)) < math.radians(3)] = 0.6   # box beside, 60 deg left
         out = ftg_step(raw, ANGLE_MIN, INC, self.P)
-        self.assertLess(abs(out.steer), math.radians(0.5))
-        self.assertAlmostEqual(out.speed, self.P.v_max)
+        self.assertLess(out.steer, 0.0)                  # away from the box (right)
+        self.assertGreater(out.speed, 0.0)               # box is beside the path: no stop
 
     def test_box_close_ahead_stops(self):
         raw, ang = self.scan()
