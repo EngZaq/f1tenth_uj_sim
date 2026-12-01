@@ -13,7 +13,7 @@ ftg:
     smooth_n: 5
     car_radius: 0.25             # m, half-width 0.155 + 0.095 margin
     min_free: 1.0                # m
-    aim_mode: farthest
+    aim_mode: centre             # farthest stalls on the team track (decision 003)
     aim_tol: 0.05
     max_steer: 0.4189            # rad, simulator limit (decision 003); car limit is in ftg_car.yaml
     v_min: 0.5
@@ -21,3 +21,5 @@ ftg:
     stop_dist: 0.4
     slow_dist: 2.0
     path_half_width: 0.20        # m, car half-width 0.155 + 0.045 margin
+    disparity_threshold: 0.3     # m, range jump that marks a corner edge (0 = off)
+    disparity_half_width: 0.25   # m, how far each edge is extended

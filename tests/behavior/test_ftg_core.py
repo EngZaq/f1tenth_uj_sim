@@ -417,5 +417,34 @@ class FtgStepTest(unittest.TestCase):
         self.assertLessEqual(abs(out.steer), self.P.max_steer)
 
 
+class ParamFileTest(unittest.TestCase):
+    """The YAML files override FtgParams defaults: check they hold the values the
+    offline laps were run with (sim run 2 on 1 Dec ran 'farthest' from a stale YAML)."""
+
+    def load(self, name):
+        import yaml
+        return yaml.safe_load((ROOT / "config/behavior" / name).read_text())["ftg"]["ros__parameters"]
+
+    def test_every_param_present_with_right_type(self):
+        from dataclasses import fields
+        for name in ("ftg_sim.yaml", "ftg_car.yaml"):
+            p = self.load(name)
+            for f in fields(FtgParams):
+                self.assertIn(f.name, p, f"{name}: {f.name} missing")
+                self.assertIs(type(p[f.name]), type(f.default), f"{name}: {f.name} type")
+
+    def test_tested_algorithm_settings(self):
+        for name in ("ftg_sim.yaml", "ftg_car.yaml"):
+            p = self.load(name)
+            self.assertEqual(p["aim_mode"], "centre", name)
+            self.assertGreater(p["disparity_threshold"], 0.0, name)
+
+    def test_car_safety_settings(self):
+        p = self.load("ftg_car.yaml")
+        self.assertEqual(p["drive_topic"], "/drive_shadow")
+        self.assertLessEqual(p["v_max"], 1.0)
+        self.assertLessEqual(p["max_steer"], 0.6)
+
+
 if __name__ == "__main__":
     unittest.main()
