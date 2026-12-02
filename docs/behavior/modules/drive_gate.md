@@ -4,7 +4,7 @@ Report: 3.7.6 · Req: S1, S2
 
 Purpose: autonomy commands reach `/drive` only while a person holds the autonomy button, and only if they are fresh. Everything else ends in a stop, never in "keep the last command".
 Code: `tools/behavior/drive_gate_core.py` (no ROS) · `tools/behavior/drive_gate_node.py` · tests `tests/behavior/test_drive_gate_core.py` · params `config/behavior/drive_gate_{sim,car}.yaml`
-Stage status: unit tests ✔ (workspace) · sim – · car –
+Stage status: unit tests ✔ (laptop 86 passed incl. 12 gate tests) · sim ✔ 2 Dec, tests A–D (`results/drive-gate-sim.md`) · car –
 
 ```
 /drive_auto (FTG, later behaviour node) ──► drive_gate ──► /drive ──► ackermann_to_vesc ──► VESC
