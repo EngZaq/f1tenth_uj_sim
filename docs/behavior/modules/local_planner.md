@@ -4,7 +4,7 @@ Report: 3.7.4 · Req: F4
 
 Purpose: keep the car on the team's global route and leave it only where a box is in the way. Candidate paths are sideways offsets d(s) from the route (Frenet frame, `frenet_core.py`): shift to the free side, pass the box, shift back. Paths the car cannot steer, or that hit a box or leave the track, are rejected; the cheapest remaining one goes to Pure Pursuit as `/local_path`.
 Code: `tools/behavior/local_planner_core.py` (NumPy, no ROS) · tests: `tests/behavior/test_local_planner_core.py`
-Stage status: F10 ✔ (laptop 117 passed, commit `3358ad7`) · F11 ✔ workspace · F12–F15 – · node (N3) – · sim – · car –
+Stage status: F10 ✔ (laptop 117, `3358ad7`) · F11 ✔ (laptop 124, `aba2445`) · F12 ✔ workspace · F13–F15 – · node (N3) – · sim – · car –
 
 ## Functions
 
@@ -20,3 +20,9 @@ Stage status: F10 ✔ (laptop 117 passed, commit `3358ad7`) · F11 ✔ workspace
 - Why this shape: shift, hold and return are all quintic or constant, so d, d′ and d″ are continuous at every join, and the steering never jumps. A fixed set of offsets (a "fan") is cheap to check and easy to explain; the car picks one each cycle.
 - Tests (3 Dec, workspace): 7 cases: array shapes and sampling (7 m at 0.1 m → 71 points), shift/hold/return profile values, world points on a straight (y = d), zero candidate stays on the line, continuity of d, d′, d″ at the joins (ds = 0.01 m), on the real closed route across the start line every world point has exactly its planned offset (error < 10⁻⁶ m), bad arguments raise.
 - Figure: `docs/behavior/figures/candidates_s30.png`. Nine candidates (−0.6 … +0.6 m) at s0 = 30 m on the team route, shift 2 m, hold 1 m, crossing the start line. Made with `tools/behavior/plot_candidates.py`.
+
+### F12 `path_curvature(x, y)`, `feasible(cands, kappa_max, margin=0)`, `kappa_max_from_steer(delta_max)`
+- `path_curvature`: signed curvature (+ = left) of each candidate from its world points, κ = (x′y″ − y′x″)/(x′² + y′²)^1.5 with index derivatives, so the point spacing does not matter. `feasible`: a candidate is kept if its largest |κ| ≤ κ_max·(1 − margin); κ_max = tan(δ_max)/0.33.
+- Why from world points: the real path curvature is the route's own curvature combined with the shift. Checking d″ alone (F10) is only correct on a straight; in a corner a shift towards the inside sharpens the turn.
+- Tests (3 Dec, workspace): 8 cases: κ_max for 0.10 rad = 0.3040 1/m and bad angles raise, circle r = 2 m gives ±0.5 1/m with the right sign, straight gives 0 for uneven spacing, < 3 points raises, a shift at the minimum length is feasible and at 0.7× is not, a bigger offset needs more curvature, margin works.
+- **Finding (3 Dec):** the team route itself (`uj_technical_slam_01_registered.csv`) peaks at **0.88 1/m** measured from its points (the file's `kappa` column says up to 1.08). Following it exactly needs δ ≈ atan(0.33·0.88) = **0.28 rad** (0.34 rad with the file value). At 0.10 rad not even the racing line is steerable at s = 30 m (test). At s0 = 30 m with 2 m shifts: sim limit 0.4189 rad keeps targets −0.30 … +0.30 m; 0.30 rad keeps only d = 0. Longer shifts for larger offsets will be needed (F15). The real wheel angle (S0.4) decides what is possible on the car.

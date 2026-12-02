@@ -75,3 +75,43 @@ def make_candidates(path, s0, d0, offsets, L, hold, ds=0.1, L_back=None):
     x, y = sd_to_xy(path, np.broadcast_to(s, d.shape), d)
     return {"s": s, "d": d, "d1": d1, "d2": d2, "x": np.asarray(x), "y": np.asarray(y),
             "offsets": offsets}
+
+
+WHEELBASE = 0.33   # m
+
+
+def kappa_max_from_steer(delta_max, wheelbase=WHEELBASE):
+    """Largest curvature (1/m) the car can follow: tan(delta_max) / wheelbase."""
+    if not (0 < delta_max < np.pi / 2):
+        raise ValueError("delta_max must be in (0, pi/2)")
+    return float(np.tan(delta_max) / wheelbase)
+
+
+def path_curvature(x, y):
+    """F12a: signed curvature (1/m, + = turning left) along polylines.
+
+    x, y: (n,) or (k, n) world points, evenly or unevenly spaced (n >= 3).
+    kappa = (x' y'' - y' x'') / (x'^2 + y'^2)^1.5 with derivatives over the
+    point index (np.gradient); this is parameter-independent, so spacing does not matter.
+    """
+    x, y = np.atleast_2d(np.asarray(x, float)), np.atleast_2d(np.asarray(y, float))
+    if x.shape[-1] < 3:
+        raise ValueError("need at least 3 points")
+    dx, dy = np.gradient(x, axis=-1), np.gradient(y, axis=-1)
+    ddx, ddy = np.gradient(dx, axis=-1), np.gradient(dy, axis=-1)
+    den = (dx * dx + dy * dy) ** 1.5
+    k = np.where(den > 1e-12, (dx * ddy - dy * ddx) / np.where(den > 1e-12, den, 1.0), 0.0)
+    return k if np.ndim(x) > 1 and x.shape[0] > 1 else k[0]
+
+
+def feasible(cands, kappa_max, margin=0.0):
+    """F12b: which candidates the car can steer.
+
+    A candidate is feasible if its largest |curvature| <= kappa_max * (1 - margin).
+    Returns (ok (k,) bool, peak (k,) largest |curvature| per candidate).
+    """
+    if kappa_max <= 0:
+        raise ValueError("kappa_max must be > 0")
+    k = np.atleast_2d(path_curvature(cands["x"], cands["y"]))
+    peak = np.max(np.abs(k), axis=1)
+    return peak <= kappa_max * (1.0 - margin), peak

@@ -10,7 +10,8 @@ import numpy as np
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/behavior"))
 from frenet_core import _build, load_path, xy_to_sd  # noqa: E402
-from local_planner_core import make_candidates, min_shift_length, quintic_offset  # noqa: E402
+from local_planner_core import (feasible, kappa_max_from_steer, make_candidates,  # noqa: E402
+                                min_shift_length, path_curvature, quintic_offset)
 
 ROUTE = ROOT / "reference/generated/uj_technical_slam_01_registered.csv"
 
@@ -140,6 +141,68 @@ class MakeCandidatesTest(unittest.TestCase):
                    dict(L=2.0, hold=1.0, L_back=0.0)):
             with self.assertRaises(ValueError):
                 make_candidates(self.straight(), 0.0, 0.0, [0.3], **kw)
+
+
+class CurvatureFeasibilityTest(unittest.TestCase):
+    def straight(self):
+        x = np.linspace(0, 30, 301)
+        return _build(x, np.zeros_like(x), np.ones_like(x), closed=False)
+
+    def test_kappa_max_from_steer(self):
+        self.assertAlmostEqual(kappa_max_from_steer(0.10), 0.3040, places=4)
+        self.assertAlmostEqual(kappa_max_from_steer(0.4189), math.tan(0.4189) / 0.33)
+        for bad in (0.0, -0.1, math.pi / 2):
+            with self.assertRaises(ValueError):
+                kappa_max_from_steer(bad)
+
+    def test_circle_curvature_and_sign(self):
+        a = np.linspace(0, math.pi, 200)
+        k_ccw = path_curvature(2 * np.cos(a), 2 * np.sin(a))       # left turn
+        k_cw = path_curvature(2 * np.cos(-a), 2 * np.sin(-a))      # right turn
+        np.testing.assert_allclose(k_ccw[2:-2], 0.5, rtol=1e-3)
+        np.testing.assert_allclose(k_cw[2:-2], -0.5, rtol=1e-3)
+
+    def test_straight_is_zero_and_spacing_independent(self):
+        x = np.cumsum(np.r_[0, np.random.default_rng(1).uniform(0.05, 0.2, 50)])
+        np.testing.assert_allclose(path_curvature(x, 0.5 * x), 0.0, atol=1e-12)
+
+    def test_too_few_points_raises(self):
+        with self.assertRaises(ValueError):
+            path_curvature([0.0, 1.0], [0.0, 0.0])
+
+    def test_shift_at_min_length_is_feasible_shorter_is_not(self):
+        p = self.straight()
+        kmax = kappa_max_from_steer(0.30)
+        L = min_shift_length(0.5, kmax)
+        ok, peak = feasible(make_candidates(p, 1.0, 0.0, [0.5], L * 1.05, 1.0, ds=0.02), kmax)
+        self.assertTrue(ok[0])
+        ok, peak = feasible(make_candidates(p, 1.0, 0.0, [0.5], L * 0.7, 1.0, ds=0.02), kmax)
+        self.assertFalse(ok[0])
+        self.assertGreater(peak[0], kmax)
+
+    def test_bigger_offset_needs_more_curvature(self):
+        c = make_candidates(self.straight(), 1.0, 0.0, [0.1, 0.3, 0.6], 2.0, 1.0)
+        _, peak = feasible(c, 10.0)
+        self.assertTrue(peak[0] < peak[1] < peak[2])
+
+    def test_route_curvature_on_team_route(self):
+        """Following the team route itself needs about 0.88 1/m (radius 1.1 m) at its sharpest point."""
+        p = load_path(ROUTE)
+        k = path_curvature(np.r_[p.x[-1], p.x, p.x[0]], np.r_[p.y[-1], p.y, p.y[0]])[1:-1]
+        self.assertAlmostEqual(float(np.max(np.abs(k))), 0.88, delta=0.03)
+        c = make_candidates(p, 30.0, 0.0, [0.0], 2.0, 1.0)
+        ok, _ = feasible(c, kappa_max_from_steer(0.10))
+        self.assertFalse(ok[0])                    # 0.10 rad cannot even follow the route here
+        ok, _ = feasible(c, kappa_max_from_steer(0.4189))
+        self.assertTrue(ok[0])
+
+    def test_margin(self):
+        c = make_candidates(self.straight(), 1.0, 0.0, [0.3], 3.0, 1.0)
+        _, peak = feasible(c, 10.0)
+        ok, _ = feasible(c, peak[0] * 1.01, margin=0.05)
+        self.assertFalse(ok[0])
+        with self.assertRaises(ValueError):
+            feasible(c, 0.0)
 
 
 if __name__ == "__main__":
