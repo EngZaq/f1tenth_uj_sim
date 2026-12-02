@@ -9,7 +9,10 @@ import numpy as np
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/behavior"))
-from local_planner_core import min_shift_length, quintic_offset  # noqa: E402
+from frenet_core import _build, load_path, xy_to_sd  # noqa: E402
+from local_planner_core import make_candidates, min_shift_length, quintic_offset  # noqa: E402
+
+ROUTE = ROOT / "reference/generated/uj_technical_slam_01_registered.csv"
 
 
 class QuinticOffsetTest(unittest.TestCase):
@@ -84,6 +87,59 @@ class MinShiftLengthTest(unittest.TestCase):
     def test_bad_kappa_raises(self):
         with self.assertRaises(ValueError):
             min_shift_length(0.5, 0.0)
+
+
+class MakeCandidatesTest(unittest.TestCase):
+    OFF = np.array([-0.4, 0.0, 0.4])
+
+    def straight(self):
+        x = np.linspace(0, 30, 301)
+        return _build(x, np.zeros_like(x), np.ones_like(x), closed=False)
+
+    def test_shapes_and_sampling(self):
+        c = make_candidates(self.straight(), 2.0, 0.0, self.OFF, L=3.0, hold=1.0, ds=0.1)
+        self.assertEqual(c["d"].shape, (3, 71))           # 7 m / 0.1 + 1
+        self.assertEqual(c["x"].shape, (3, 71))
+        self.assertAlmostEqual(c["s"][0], 2.0)
+        self.assertAlmostEqual(c["s"][-1], 9.0)
+
+    def test_profile_shift_hold_return(self):
+        c = make_candidates(self.straight(), 0.0, 0.1, self.OFF, L=3.0, hold=1.0, ds=0.1)
+        d = c["d"][2]                                     # target +0.4
+        self.assertAlmostEqual(d[0], 0.1)                 # starts at the car's offset
+        self.assertAlmostEqual(d[30], 0.4)                # end of shift
+        self.assertAlmostEqual(d[40], 0.4)                # end of hold
+        self.assertAlmostEqual(d[-1], 0.0)                # back on the line
+
+    def test_world_points_on_straight(self):
+        c = make_candidates(self.straight(), 5.0, 0.0, self.OFF, L=2.0, hold=0.0, ds=0.5)
+        np.testing.assert_allclose(c["x"][:, 0], 5.0)
+        np.testing.assert_allclose(c["y"], c["d"], atol=1e-9)   # straight along x: y = d
+
+    def test_zero_candidate_stays_on_line(self):
+        c = make_candidates(self.straight(), 0.0, 0.0, self.OFF, L=2.0, hold=1.0)
+        np.testing.assert_allclose(c["d"][1], 0.0)
+
+    def test_continuous_at_joins(self):
+        """No jump in d, d' or d'' where shift, hold and return meet."""
+        c = make_candidates(self.straight(), 0.0, 0.0, [0.5], L=3.0, hold=1.0, ds=0.01)
+        # with ds = 0.01 m a continuous signal changes by at most (max slope) * ds per sample:
+        # slope of d <= 0.31, of d1 <= 0.32, of d2 <= 60 * 0.5 / 27 = 1.11  -> step bounds below
+        for key, tol in (("d", 0.004), ("d1", 0.004), ("d2", 0.012)):
+            self.assertLess(np.max(np.abs(np.diff(c[key][0]))), tol, key)
+
+    def test_on_team_route_offsets_hold(self):
+        """On the real (curved, closed) route the world points really are at the planned offsets."""
+        p = load_path(ROUTE)
+        c = make_candidates(p, 30.0, 0.0, [-0.5, 0.5], L=2.5, hold=1.0, ds=0.1)   # wraps past 34.4 m
+        s, d = xy_to_sd(p, c["x"].ravel(), c["y"].ravel())
+        np.testing.assert_allclose(d, c["d"].ravel(), atol=1e-6)
+
+    def test_bad_args_raise(self):
+        for kw in (dict(L=0.0, hold=1.0), dict(L=2.0, hold=-1.0), dict(L=2.0, hold=1.0, ds=0.0),
+                   dict(L=2.0, hold=1.0, L_back=0.0)):
+            with self.assertRaises(ValueError):
+                make_candidates(self.straight(), 0.0, 0.0, [0.3], **kw)
 
 
 if __name__ == "__main__":

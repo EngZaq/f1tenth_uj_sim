@@ -4,7 +4,7 @@ Report: 3.7.4 · Req: F4
 
 Purpose: keep the car on the team's global route and leave it only where a box is in the way. Candidate paths are sideways offsets d(s) from the route (Frenet frame, `frenet_core.py`): shift to the free side, pass the box, shift back. Paths the car cannot steer, or that hit a box or leave the track, are rejected; the cheapest remaining one goes to Pure Pursuit as `/local_path`.
 Code: `tools/behavior/local_planner_core.py` (NumPy, no ROS) · tests: `tests/behavior/test_local_planner_core.py`
-Stage status: F10 ✔ workspace · F11–F15 – · node (N3) – · sim – · car –
+Stage status: F10 ✔ (laptop 117 passed, commit `3358ad7`) · F11 ✔ workspace · F12–F15 – · node (N3) – · sim – · car –
 
 ## Functions
 
@@ -14,3 +14,9 @@ Stage status: F10 ✔ workspace · F11–F15 – · node (N3) – · sim – · 
 - Why a quintic: a straight-line or cubic shift has a jump in curvature at its ends, i.e. an instant steering jump the servo cannot follow. The quintic is the lowest-order polynomial that starts and ends with zero slope and zero curvature.
 - Numbers for the car: δ_max 0.10 rad → κ_max 0.303 1/m → a 0.5 m shift needs L ≥ 3.09 m. δ_max 0.30 rad → κ_max 0.94 1/m → L ≥ 1.75 m. The S0.4 measurement decides which.
 - Tests (3 Dec, workspace): 12 cases: end points, zero slope and curvature at both ends, midpoint halfway with peak slope 15/8·Δd/L, monotonic without overshoot, holds outside [0, L], derivatives match numeric ones, peak d″ formula, no-shift case, L ≤ 0 raises; `min_shift_length` gives 3.09 m for the sprint example, the shift at that length stays within κ_max, κ ≤ 0 raises.
+
+### F11 `make_candidates(path, s0, d0, offsets, L, hold, ds=0.1, L_back=None) -> dict`
+- One candidate per target offset, measured from the car at s0 (current offset d0): quintic shift d0 → target over L, hold the target for `hold` metres (to pass the box), quintic shift back to d = 0 over `L_back` (default L). Sampled every ds; returns s, d, d′, d″ and world x, y (via `sd_to_xy`). Target 0 is the "stay on / return to the line" candidate.
+- Why this shape: shift, hold and return are all quintic or constant, so d, d′ and d″ are continuous at every join, and the steering never jumps. A fixed set of offsets (a "fan") is cheap to check and easy to explain; the car picks one each cycle.
+- Tests (3 Dec, workspace): 7 cases: array shapes and sampling (7 m at 0.1 m → 71 points), shift/hold/return profile values, world points on a straight (y = d), zero candidate stays on the line, continuity of d, d′, d″ at the joins (ds = 0.01 m), on the real closed route across the start line every world point has exactly its planned offset (error < 10⁻⁶ m), bad arguments raise.
+- Figure: `docs/behavior/figures/candidates_s30.png`. Nine candidates (−0.6 … +0.6 m) at s0 = 30 m on the team route, shift 2 m, hold 1 m, crossing the start line. Made with `tools/behavior/plot_candidates.py`.

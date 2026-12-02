@@ -37,3 +37,41 @@ def min_shift_length(delta_d, kappa_max):
     if kappa_max <= 0:
         raise ValueError("kappa_max must be > 0")
     return float(np.sqrt(5.7735 * abs(delta_d) / kappa_max))
+
+
+def make_candidates(path, s0, d0, offsets, L, hold, ds=0.1, L_back=None):
+    """F11: one candidate per target offset, sampled every ds along the route.
+
+    Each candidate, measured from the car at s0 (offset d0):
+      [0, L]               shift d0 -> target   (quintic)
+      [L, L+hold]          hold target          (pass the obstacle)
+      [L+hold, L+hold+Lb]  shift target -> 0    (quintic, back to the route)
+    Lb = L_back (default L). offsets: 1-D array of target offsets (m, + = left).
+    Returns dict with
+      s   (n,)    absolute route s (not wrapped; frenet_core wraps on a closed path)
+      d   (k, n)  offset of each candidate,   d1, d2: its first/second derivative
+      x, y (k, n) world points (path frame)
+      offsets (k,)
+    Candidate with target 0 = "stay on / return to the line".
+    """
+    if L <= 0 or hold < 0 or ds <= 0:
+        raise ValueError("need L > 0, hold >= 0, ds > 0")
+    Lb = L if L_back is None else L_back
+    if Lb <= 0:
+        raise ValueError("L_back must be > 0")
+    from frenet_core import sd_to_xy
+    offsets = np.atleast_1d(np.asarray(offsets, dtype=float))
+    total = L + hold + Lb
+    u = np.arange(0.0, total + ds / 2, ds)                 # distance ahead of the car
+    k, n = offsets.size, u.size
+    d = np.empty((k, n)); d1 = np.empty((k, n)); d2 = np.empty((k, n))
+    out_ = u <= L + hold
+    for j, tgt in enumerate(offsets):                      # loop over a handful of candidates
+        a = quintic_offset(d0, tgt, L, u)
+        b = quintic_offset(tgt, 0.0, Lb, u - (L + hold))
+        for arr, i in ((d, 0), (d1, 1), (d2, 2)):
+            arr[j] = np.where(out_, a[i], b[i])
+    s = s0 + u
+    x, y = sd_to_xy(path, np.broadcast_to(s, d.shape), d)
+    return {"s": s, "d": d, "d1": d1, "d2": d2, "x": np.asarray(x), "y": np.asarray(y),
+            "offsets": offsets}
