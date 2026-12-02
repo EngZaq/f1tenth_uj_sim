@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Offline tests for the local planner core (M5). No ROS required."""
+import math
+import pathlib
+import sys
+import unittest
+
+import numpy as np
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools/behavior"))
+from local_planner_core import min_shift_length, quintic_offset  # noqa: E402
+
+
+class QuinticOffsetTest(unittest.TestCase):
+    def test_end_points(self):
+        d, _, _ = quintic_offset(0.0, 0.5, 3.0, np.array([0.0, 3.0]))
+        np.testing.assert_allclose(d, [0.0, 0.5])
+
+    def test_flat_slope_and_curvature_at_ends(self):
+        for s in (0.0, 3.0):
+            _, d1, d2 = quintic_offset(0.0, 0.5, 3.0, s)
+            self.assertAlmostEqual(float(d1), 0.0)
+            self.assertAlmostEqual(float(d2), 0.0)
+        _, d1, d2 = quintic_offset(0.0, 0.5, 3.0, np.array([1e-6, 3.0 - 1e-6]))
+        np.testing.assert_allclose(d1, 0.0, atol=1e-9)
+        np.testing.assert_allclose(d2, 0.0, atol=1e-5)
+
+    def test_midpoint_is_halfway(self):
+        d, d1, d2 = quintic_offset(-0.2, 0.6, 4.0, 2.0)
+        self.assertAlmostEqual(float(d), 0.2)
+        self.assertAlmostEqual(float(d1), 0.8 * 1.875 / 4.0)      # peak slope 15/8 * dd / L
+        self.assertAlmostEqual(float(d2), 0.0)
+
+    def test_monotonic_no_overshoot(self):
+        s = np.linspace(0, 3, 301)
+        d, _, _ = quintic_offset(0.1, -0.5, 3.0, s)
+        self.assertTrue(np.all(np.diff(d) <= 1e-12))
+        self.assertTrue(np.all((d >= -0.5 - 1e-12) & (d <= 0.1 + 1e-12)))
+
+    def test_holds_outside(self):
+        d, d1, d2 = quintic_offset(0.0, 0.5, 3.0, np.array([-1.0, 5.0]))
+        np.testing.assert_allclose(d, [0.0, 0.5])
+        np.testing.assert_allclose(d1, 0.0)
+        np.testing.assert_allclose(d2, 0.0)
+
+    def test_derivatives_match_numeric(self):
+        s = np.linspace(0.1, 2.9, 50)
+        h = 1e-5
+        d, d1, d2 = quintic_offset(0.0, 0.5, 3.0, s)
+        dp, _, _ = quintic_offset(0.0, 0.5, 3.0, s + h)
+        dm, _, _ = quintic_offset(0.0, 0.5, 3.0, s - h)
+        np.testing.assert_allclose(d1, (dp - dm) / (2 * h), atol=1e-6)
+        np.testing.assert_allclose(d2, (dp - 2 * d + dm) / h**2, atol=1e-3)
+
+    def test_peak_second_derivative(self):
+        s = np.linspace(0, 3, 30001)
+        _, _, d2 = quintic_offset(0.0, 0.5, 3.0, s)
+        self.assertAlmostEqual(np.max(np.abs(d2)), 5.7735 * 0.5 / 9.0, places=4)
+
+    def test_no_shift(self):
+        d, d1, d2 = quintic_offset(0.3, 0.3, 2.0, np.linspace(0, 2, 11))
+        np.testing.assert_allclose(d, 0.3)
+        np.testing.assert_allclose(d1, 0.0)
+        np.testing.assert_allclose(d2, 0.0)
+
+    def test_bad_length_raises(self):
+        with self.assertRaises(ValueError):
+            quintic_offset(0, 0.5, 0.0, 1.0)
+
+
+class MinShiftLengthTest(unittest.TestCase):
+    def test_sprint_number(self):
+        """delta 0.10 rad, wheelbase 0.33 m -> kappa 0.303 1/m; 0.5 m shift needs L >= ~3.1 m."""
+        kappa = math.tan(0.10) / 0.33
+        self.assertAlmostEqual(min_shift_length(0.5, kappa), 3.09, delta=0.01)
+
+    def test_shift_at_that_length_is_feasible(self):
+        kappa = math.tan(0.30) / 0.33
+        L = min_shift_length(0.6, kappa)
+        _, _, d2 = quintic_offset(0.0, 0.6, L, np.linspace(0, L, 20001))
+        self.assertLessEqual(np.max(np.abs(d2)), kappa * (1 + 1e-4))
+
+    def test_bad_kappa_raises(self):
+        with self.assertRaises(ValueError):
+            min_shift_length(0.5, 0.0)
+
+
+if __name__ == "__main__":
+    unittest.main()
