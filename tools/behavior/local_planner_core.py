@@ -115,3 +115,37 @@ def feasible(cands, kappa_max, margin=0.0):
     k = np.atleast_2d(path_curvature(cands["x"], cands["y"]))
     peak = np.max(np.abs(k), axis=1)
     return peak <= kappa_max * (1.0 - margin), peak
+
+
+def relevant_obstacles(s, d, r, max_abs_d):
+    """F13a: keep only obstacles that can be on the track: |d| <= max_abs_d.
+
+    The detector sometimes reports a short piece of wall as an obstacle
+    (N2 sim check, 2 Dec: d = -0.78 and -0.63 m, outside the track). Those must not
+    make the car swerve. Returns a boolean mask over the obstacles.
+    """
+    d = np.atleast_1d(np.asarray(d, float))
+    return np.abs(d) <= max_abs_d
+
+
+def collides(cands, obs_x, obs_y, obs_r, half_width=0.155, margin=0.10):
+    """F13b: which candidates pass too close to an obstacle.
+
+    A candidate collides if any of its points comes within
+    obs_r + half_width + margin of an obstacle centre (car body as a disc of the
+    car's half-width around the path; margin for tracking and steering error).
+    Distances are in world coordinates (exact, also in corners).
+    Returns (hit (k,) bool, clearance (k,) m) where clearance = smallest
+    (distance - obs_r - half_width) over the candidate; +inf if there are no obstacles.
+    """
+    obs_x = np.atleast_1d(np.asarray(obs_x, float))
+    obs_y = np.atleast_1d(np.asarray(obs_y, float))
+    obs_r = np.broadcast_to(np.asarray(obs_r, float), obs_x.shape)
+    x, y = np.atleast_2d(cands["x"]), np.atleast_2d(cands["y"])
+    k = x.shape[0]
+    if obs_x.size == 0:
+        return np.zeros(k, bool), np.full(k, np.inf)
+    dist = np.hypot(x[:, :, None] - obs_x[None, None, :], y[:, :, None] - obs_y[None, None, :])
+    gap = dist - obs_r[None, None, :] - half_width                 # (k, n, m) free space
+    clearance = gap.min(axis=(1, 2))
+    return clearance < margin, clearance

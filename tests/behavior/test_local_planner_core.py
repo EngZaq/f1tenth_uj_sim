@@ -10,8 +10,10 @@ import numpy as np
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/behavior"))
 from frenet_core import _build, load_path, xy_to_sd  # noqa: E402
-from local_planner_core import (feasible, kappa_max_from_steer, make_candidates,  # noqa: E402
-                                min_shift_length, path_curvature, quintic_offset)
+from frenet_core import sd_to_xy  # noqa: E402
+from local_planner_core import (collides, feasible, kappa_max_from_steer,  # noqa: E402
+                                make_candidates, min_shift_length, path_curvature,
+                                quintic_offset, relevant_obstacles)
 
 ROUTE = ROOT / "reference/generated/uj_technical_slam_01_registered.csv"
 
@@ -203,6 +205,63 @@ class CurvatureFeasibilityTest(unittest.TestCase):
         self.assertFalse(ok[0])
         with self.assertRaises(ValueError):
             feasible(c, 0.0)
+
+
+class CollisionTest(unittest.TestCase):
+    OFF = np.array([-0.5, 0.0, 0.5])
+
+    def straight(self):
+        x = np.linspace(0, 30, 301)
+        return _build(x, np.zeros_like(x), np.ones_like(x), closed=False)
+
+    def cands(self, p=None):
+        return make_candidates(p or self.straight(), 0.0, 0.0, self.OFF, L=2.0, hold=1.5, ds=0.05)
+
+    def test_box_on_the_line_blocks_only_the_middle(self):
+        # box (r 0.125) at s = 2.7, d = 0 (in the hold section)
+        hit, clr = collides(self.cands(), 2.7, 0.0, 0.125)
+        self.assertEqual(hit.tolist(), [False, True, False])
+        self.assertLess(clr[1], 0.0)                        # middle path drives through it
+        self.assertAlmostEqual(clr[0], 0.5 - 0.125 - 0.155, delta=0.01)
+
+    def test_box_on_the_left_blocks_left_and_centre(self):
+        hit, _ = collides(self.cands(), 2.7, 0.3, 0.125)
+        self.assertEqual(hit.tolist(), [False, True, True])
+
+    def test_margin_matters(self):
+        _, clr = collides(self.cands(), 2.7, 0.0, 0.125)
+        hit_small, _ = collides(self.cands(), 2.7, 0.0, 0.125, margin=0.0)
+        hit_big, _ = collides(self.cands(), 2.7, 0.0, 0.125, margin=clr[0] + 0.01)
+        self.assertFalse(hit_small[0])
+        self.assertTrue(hit_big[0])
+
+    def test_no_obstacles(self):
+        hit, clr = collides(self.cands(), [], [], [])
+        self.assertFalse(hit.any())
+        self.assertTrue(np.all(np.isinf(clr)))
+
+    def test_several_obstacles_take_the_closest(self):
+        _, clr1 = collides(self.cands(), [2.7], [0.0], [0.125])
+        _, clr2 = collides(self.cands(), [2.7, 20.0], [0.0, 0.0], [0.125, 0.125])
+        np.testing.assert_allclose(clr1, clr2)
+
+    def test_obstacle_behind_or_far_ahead_ignored(self):
+        hit, _ = collides(self.cands(), [-2.0, 15.0], [0.0, 0.0], [0.125, 0.125])
+        self.assertFalse(hit.any())
+
+    def test_on_team_route_in_a_corner(self):
+        """Box built 0.4 m left of the curved route: the +0.5 candidate hits, -0.5 is clear."""
+        p = load_path(ROUTE)
+        c = make_candidates(p, 30.0, 0.0, self.OFF, L=2.0, hold=1.5, ds=0.05)
+        bx, by = sd_to_xy(p, 32.7, 0.4)
+        hit, _ = collides(c, float(bx), float(by), 0.125)
+        self.assertTrue(hit[2])
+        self.assertFalse(hit[0])
+
+    def test_relevant_obstacles_drop_wall_pieces(self):
+        """The two wall pieces seen in the N2 sim check (d = -0.78, -0.63) are outside the track."""
+        m = relevant_obstacles([8.0, 23.73, 18.19], [0.35, -0.78, -0.63], 0.125, max_abs_d=0.6)
+        self.assertEqual(m.tolist(), [True, False, False])
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@ Report: 3.7.4 · Req: F4
 
 Purpose: keep the car on the team's global route and leave it only where a box is in the way. Candidate paths are sideways offsets d(s) from the route (Frenet frame, `frenet_core.py`): shift to the free side, pass the box, shift back. Paths the car cannot steer, or that hit a box or leave the track, are rejected; the cheapest remaining one goes to Pure Pursuit as `/local_path`.
 Code: `tools/behavior/local_planner_core.py` (NumPy, no ROS) · tests: `tests/behavior/test_local_planner_core.py`
-Stage status: F10 ✔ (laptop 117, `3358ad7`) · F11 ✔ (laptop 124, `aba2445`) · F12 ✔ workspace · F13–F15 – · node (N3) – · sim – · car –
+Stage status: F10 ✔ (laptop 117, `3358ad7`) · F11 ✔ (laptop 124, `aba2445`) · F12 ✔ (laptop 132, `284ded0`) · F13 ✔ workspace · F14–F15 – · node (N3) – · sim – · car –
 
 ## Functions
 
@@ -26,3 +26,10 @@ Stage status: F10 ✔ (laptop 117, `3358ad7`) · F11 ✔ (laptop 124, `aba2445`)
 - Why from world points: the real path curvature is the route's own curvature combined with the shift. Checking d″ alone (F10) is only correct on a straight; in a corner a shift towards the inside sharpens the turn.
 - Tests (3 Dec, workspace): 8 cases: κ_max for 0.10 rad = 0.3040 1/m and bad angles raise, circle r = 2 m gives ±0.5 1/m with the right sign, straight gives 0 for uneven spacing, < 3 points raises, a shift at the minimum length is feasible and at 0.7× is not, a bigger offset needs more curvature, margin works.
 - **Finding (3 Dec):** the team route itself (`uj_technical_slam_01_registered.csv`) peaks at **0.88 1/m** measured from its points (the file's `kappa` column says up to 1.08). Following it exactly needs δ ≈ atan(0.33·0.88) = **0.28 rad** (0.34 rad with the file value). At 0.10 rad not even the racing line is steerable at s = 30 m (test). At s0 = 30 m with 2 m shifts: sim limit 0.4189 rad keeps targets −0.30 … +0.30 m; 0.30 rad keeps only d = 0. Longer shifts for larger offsets will be needed (F15). The real wheel angle (S0.4) decides what is possible on the car.
+
+### F13 `relevant_obstacles(s, d, r, max_abs_d)` and `collides(cands, obs_x, obs_y, obs_r, half_width=0.155, margin=0.10)`
+- `relevant_obstacles`: keeps only obstacles with |d| ≤ `max_abs_d` (on the track). The N2 sim check saw two single wall pieces at d = −0.78 and −0.63 m; they must not make the car swerve.
+- `collides`: the car is a disc of its half-width (0.155 m) moving along the candidate. A candidate hits if any point comes within obstacle radius + half-width + margin of an obstacle centre. Distances are in world coordinates, so they are exact in corners too. Also returns each candidate's **clearance** (smallest free distance between car edge and obstacle edge), which the cost (F14) uses to prefer paths with more room.
+- Why a disc and a margin: a disc is the simplest exact check for a car of 0.31 m width whose heading follows the path. The 0.10 m margin covers detector error (up to 0.12 m in s, 0.10 m in d in the N2 check) and Pure Pursuit tracking error.
+- "Seen in ≥ 2 messages before avoiding" is a time filter; it belongs in the node (N3), not in this per-scan function.
+- Tests (3 Dec, workspace): 8 cases: box on the line blocks only the centre candidate (clearance of the left candidate = 0.5 − 0.125 − 0.155 m), box on the left blocks centre and left, margin changes the verdict, no obstacles → nothing hits (clearance ∞), several obstacles → the closest counts, boxes behind or far ahead ignored, on the curved team route a box 0.4 m left blocks +0.5 but not −0.5, wall pieces from the N2 check are dropped.
