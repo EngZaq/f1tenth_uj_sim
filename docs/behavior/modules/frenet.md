@@ -4,7 +4,7 @@ Report: 3.7.4 · Req: F4
 
 Purpose: describe the car and the boxes as (s, d) relative to the team's global route: s = metres along the route, d = metres to the side (+ = left of the driving direction). Avoidance then becomes simple: keep s moving, change d for a while, come back to d = 0.
 Code: `tools/behavior/frenet_core.py` (NumPy, no ROS) · tests: `tests/behavior/test_frenet_core.py`
-Stage status: unit tests ✔ (workspace) · node (N2) – · sim – · car –
+Stage status: unit tests ✔ (laptop 102 passed, commit `79bf54e`) · node (N2) sim check ✔ 2 Dec (`results/global-path-sim.md`: boxes within 0.12 m in s, 0.10 m in d) · car – (needs localization on the car, S0.5)
 
 Route used: `reference/generated/uj_technical_slam_01_registered.csv` (team, same file as Pure Pursuit): 344 points, 0.1 m apart, closed loop, 34.375 m, clockwise (total turning −2π), speed 0.91–1.20 m/s, tightest curvature 1.08 1/m (radius 0.92 m).
 
@@ -21,7 +21,17 @@ Route used: `reference/generated/uj_technical_slam_01_registered.csv` (team, sam
 - Why the smooth heading: with plain segment normals, every point on the outside of a corner projects onto the same corner point, and the round trip fails by several cm (about 2.7 cm at d = 0.5 m on this route). With a smoothly turning normal the round trip is exact while |d| < local corner radius (0.92 m here; we use ±0.6 m).
 - Tests (2 Dec, workspace): straight (left positive, right negative, sd→xy, clipped ends, arrays), circle (inside = left for counter-clockwise, s wraps, round trip across the start line), team route (every waypoint d = 0, **round trip of 2000 random points with |d| ≤ 0.6 m: max error 4·10⁻¹² mm**, requirement < 1 cm; a point 0.4 m left is 0.4 m from the centre point).
 
-Workspace evidence: `python3 -m pytest -q tests/behavior` → 102 passed (2 Dec).
+Helpers for the node: `transform_2d` (child-frame point → parent frame from a 2D TF) and `yaw_from_quaternion`; 3 tests.
+
+Evidence: laptop `python3 -m pytest -q tests/behavior` → 102 passed (2 Dec, commit `79bf54e`); workspace with helpers → 105 passed.
+
+## Node (N2): `tools/behavior/global_path_node.py`
+```
+route CSV ──► global_path ──► /global_path (nav_msgs/Path, map, latched; pose.z = speed)
+/obstacles (detector, laser frame) ──TF──► (s, d) ──► /obstacles_sd (text labels "s=.. d=..") + log
+```
+- Parameters: `path_file` (default team route), `speed_file` (optional), `frame_id` (map), `obstacles_topic`, `log_every`.
+- Sim check (planned): with `path_file` = the sim centerline, the three sim boxes (placed at s = 8, 17, 26 m; d = +0.35, −0.35, +0.30 m along that centerline) must be reported within |Δs| ≤ 0.2 m and |Δd| ≤ 0.10 m. (The detector reports the centre of the visible face, so s may read up to ~0.13 m short.)
 
 ## Known limits
 - Valid for |d| < local corner radius (0.92 m); beyond that a point can be closer to another part of the loop. Boxes on this track are within ±0.6 m.

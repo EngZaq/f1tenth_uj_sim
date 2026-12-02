@@ -154,3 +154,16 @@ def xy_to_sd(path, x, y, iters=8):
     if np.ndim(x) == 0 and np.ndim(y) == 0:
         return float(s[0]), float(d[0])
     return s, d
+
+
+def transform_2d(x, y, tx, ty, yaw):
+    """Point(s) in a child frame -> parent frame, for a 2D transform (tx, ty, yaw)
+    of the child in the parent (e.g. laser -> map from TF). Arrays or scalars."""
+    c, sn = np.cos(yaw), np.sin(yaw)
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    return tx + c * x - sn * y, ty + sn * x + c * y
+
+
+def yaw_from_quaternion(qx, qy, qz, qw):
+    """Yaw (rad) of a quaternion; roll and pitch are ignored (planar car)."""
+    return float(np.arctan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz)))

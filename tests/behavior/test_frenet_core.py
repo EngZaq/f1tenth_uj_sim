@@ -10,7 +10,8 @@ import numpy as np
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/behavior"))
-from frenet_core import _build, load_path, sd_to_xy, xy_to_sd  # noqa: E402
+from frenet_core import (_build, load_path, sd_to_xy, transform_2d,  # noqa: E402
+                         xy_to_sd, yaw_from_quaternion)
 
 ROUTE = ROOT / "reference/generated/uj_technical_slam_01_registered.csv"
 SPEED = ROOT / "reference/generated/uj_technical_slam_01_speed_profile.csv"
@@ -139,6 +140,21 @@ class FrenetTeamRouteTest(unittest.TestCase):
         x, y = sd_to_xy(self.P, 10.0, 0.4)
         cx, cy = sd_to_xy(self.P, 10.0, 0.0)
         self.assertAlmostEqual(math.hypot(float(x - cx), float(y - cy)), 0.4, places=9)
+
+
+class TransformTest(unittest.TestCase):
+    def test_identity(self):
+        self.assertEqual(tuple(float(v) for v in transform_2d(1.0, 2.0, 0, 0, 0)), (1.0, 2.0))
+
+    def test_rotate_90_and_shift(self):
+        x, y = transform_2d(1.0, 0.0, 5.0, -1.0, math.pi / 2)   # point ahead of a car facing +y
+        self.assertAlmostEqual(float(x), 5.0)
+        self.assertAlmostEqual(float(y), 0.0)
+
+    def test_yaw_from_quaternion(self):
+        for yaw in (0.0, 0.7, -2.5, math.pi - 1e-6):
+            q = (0.0, 0.0, math.sin(yaw / 2), math.cos(yaw / 2))
+            self.assertAlmostEqual(yaw_from_quaternion(*q), yaw, places=6)
 
 
 if __name__ == "__main__":
