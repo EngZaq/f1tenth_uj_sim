@@ -155,15 +155,30 @@ class FtgNode(Node):
 
 
 def main():
-    rclpy.init()
+    # Handle Ctrl-C ourselves: with rclpy's default handler the context is already
+    # shut down when we get here, and the final stop command cannot be published
+    # (sim run 1, 1 Dec: "publisher's context is invalid").
+    try:
+        from rclpy.signals import SignalHandlerOptions
+        rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+    except ImportError:
+        rclpy.init()
     node = FtgNode()
     try:
         rclpy.spin(node)
     except KeyboardInterrupt:
         pass
     finally:
-        # leave the car stopped
-        node.publish_drive(0.0, 0.0, node.get_clock().now().to_msg())
+        try:                                   # leave the car stopped
+            # Publish stop for 0.3 s before shutting down: a single publish right
+            # before destroy_node() was lost (sim run 3, 1 Dec: the Gym kept the last
+            # command 0.83 m/s and the car hit the wall 3.8 s after Ctrl-C).
+            for _ in range(6):
+                node.publish_drive(0.0, 0.0, node.get_clock().now().to_msg())
+                time.sleep(0.05)
+            node.get_logger().info('stopped: published speed 0 for 0.3 s')
+        except Exception as e:                 # context already gone: say so, don't crash
+            print(f'ftg: could not publish final stop ({e})', file=sys.stderr)
         node.destroy_node()
         rclpy.try_shutdown()
 

@@ -4,7 +4,7 @@ Report: 3.7.4 · Req: F3, F4
 
 Purpose: steer into the largest free gap in the LiDAR scan. No map or localization needed, so the car can always fall back to it.
 Code: `tools/behavior/ftg_core.py` (NumPy, no ROS) · tests: `tests/behavior/test_ftg_core.py`
-Stage status: sim ▶ (offline laps ✔, Gym run 2 pending) · bag – · shadow – · car –
+Stage status: sim ▶ (offline laps ✔; Gym run 3 without boxes ✔ 9 laps, 0 contacts while driving; boxes pending) · bag – · shadow – · car –
 
 Pipeline per scan (`ftg_step`): `preprocess` → `extend_disparities` → `apply_bubble` → `max_gap` → `aim_index` → `steer_from_index` → `speed_rule`.
 
@@ -56,7 +56,7 @@ Pipeline per scan (`ftg_step`): `preprocess` → `extend_disparities` → `apply
 /scan (LaserScan) ──► ftg ──► drive_topic (AckermannDriveStamped)   sim /drive · car /drive_shadow → later /drive_auto
                          └──► /ftg/markers (MarkerArray)            green sphere = aim, blue cubes = gap ends
 ```
-- Converts messages only; the logic is `ftg_step`. Safety: if no scan arrives for `scan_timeout` (0.25 s), it publishes speed 0; on Ctrl-C it publishes one stop command.
+- Converts messages only; the logic is `ftg_step`. Safety: if no scan arrives for `scan_timeout` (0.25 s), it publishes speed 0; on Ctrl-C it publishes speed 0 for 0.3 s (6 messages) before shutting down. History: run 1 showed rclpy's default Ctrl-C handler shut ROS down before the stop was sent (fixed 1 Dec); run 3 showed a single stop published right before shutdown was still lost and the Gym kept the last command into a wall (fixed 2 Dec).
 - Every `FtgParams` field is a ROS parameter and can be changed live (`ros2 param set /ftg v_max 1.5`). Invalid values (v_min > v_max, stop_dist ≥ slow_dist, unknown aim_mode) are rejected.
 - Checked in the workspace against stand-in ROS classes (1 Dec): corridor with a box 1.5 m ahead gives steer +0.079 rad, speed 0.61 m/s, 3 markers; a 1 s scan gap gives speed 0; a bad parameter is rejected and a good one accepted. **Not yet run under real ROS.**
 
@@ -83,6 +83,8 @@ Car assumptions to check (S0.2, S0.4): scan topic `/scan`; LiDAR mounted facing 
 | 1 Dec | Gym sim run 1 | node, 0.10 rad, farthest | ✘ stopped 0.09 m from a wall after ~3 s (node ~30 Hz, ~0.9 ms/scan) |
 | 1 Dec | offline laps | decision 003 version | lap 4/4 starts for max_steer ≥ 0.15 rad; stall at 0.10 (`results/ftg-offline-laps.md`) |
 | 1 Dec | workspace | F1–F6, F2b, ftg_step | `71 passed` |
+| 1 Dec | Ahmad's laptop | + YAML tests | `74 passed`, commit `31c1088` |
+| 1 Dec | Gym sim run 3, no boxes | decision 003 version | ✔ 9 laps of 39.7 s, never stopped, closest wall 0.41 m, 0 contacts while driving; car hit wall after Ctrl-C (stop lost, fixed) — `results/ftg-sim-run3.md` |
 
 ## Known limits (so far)
 - A car radius set too small lets the car aim at gaps it cannot pass. On the car, the radius must include a safety margin (car width 0.31 m means 0.155 m half-width, plus margin).
