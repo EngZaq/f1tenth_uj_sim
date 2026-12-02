@@ -4,7 +4,7 @@ Report: 3.7.4 · Req: F3, F4
 
 Purpose: steer into the largest free gap in the LiDAR scan. No map or localization needed, so the car can always fall back to it.
 Code: `tools/behavior/ftg_core.py` (NumPy, no ROS) · tests: `tests/behavior/test_ftg_core.py`
-Stage status: sim ▶ (offline laps ✔; Gym run 3 without boxes ✔ 9 laps, 0 contacts while driving; boxes pending) · bag – · shadow – · car –
+Stage status: sim ✔ (offline laps; Gym run 3 without boxes: 9 laps; Gym run 4 with 3 boxes: 20.5 laps, 0 contacts) · bag – · shadow – · car –
 
 Pipeline per scan (`ftg_step`): `preprocess` → `extend_disparities` → `apply_bubble` → `max_gap` → `aim_index` → `steer_from_index` → `speed_rule`.
 
@@ -85,6 +85,7 @@ Car assumptions to check (S0.2, S0.4): scan topic `/scan`; LiDAR mounted facing 
 | 1 Dec | workspace | F1–F6, F2b, ftg_step | `71 passed` |
 | 1 Dec | Ahmad's laptop | + YAML tests | `74 passed`, commit `31c1088` |
 | 1 Dec | Gym sim run 3, no boxes | decision 003 version | ✔ 9 laps of 39.7 s, never stopped, closest wall 0.41 m, 0 contacts while driving; car hit wall after Ctrl-C (stop lost, fixed) — `results/ftg-sim-run3.md` |
+| 2 Dec | Gym sim run 4, 3 boxes | same | ✔ 20.48 laps of 40.7 s, 0 contacts, closest 0.24 m, steering up to −0.397 rad; watchdog + Ctrl-C stop worked — `results/ftg-sim-run4-boxes.md` |
 
 ## Known limits (so far)
 - A car radius set too small lets the car aim at gaps it cannot pass. On the car, the radius must include a safety margin (car width 0.31 m means 0.155 m half-width, plus margin).
