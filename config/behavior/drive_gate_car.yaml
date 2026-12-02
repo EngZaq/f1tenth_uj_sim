@@ -1,6 +1,6 @@
 # drive_gate parameters for the REAL CAR (S0.3). Team to confirm before first use:
 #   auto_button   which joystick button is "autonomy" (4 assumed; must not be joy_teleop's 5)
-#   max_steer     real wheel limit from the turning-circle test (S0.4); 0.10 until measured
+#   max_steer     0.315 rad = right full lock (smaller side), measured 2 Dec; decision 004
 #   VESC firmware timeout must be set (e.g. 500 ms) as the last line of defence if THIS node dies
 drive_gate:
   ros__parameters:
@@ -13,4 +13,4 @@ drive_gate:
     joy_timeout: 0.25
     stop_burst: 0.3
     max_speed: 0.8
-    max_steer: 0.10
+    max_steer: 0.315

@@ -4,7 +4,7 @@
 # safety table passes. NEVER set it to /drive.
 # To check on the car before use (SPRINT S0.2 / S0.4):
 #   scan_topic and the laser mounting (yaw 0 assumed: beam 0 rad = straight ahead)
-#   max_steer   after the 18 Nov steering fix (0.10 rad until the team confirms)
+#   max_steer   0.315 rad = the smaller (right) lock measured 2 Dec (left 0.354, right 0.315), decision 004
 ftg:
   ros__parameters:
     scan_topic: /scan
@@ -18,7 +18,7 @@ ftg:
     min_free: 1.0
     aim_mode: centre             # farthest stalls on the team track (decision 003)
     aim_tol: 0.05
-    max_steer: 0.10
+    max_steer: 0.315             # rad, right full lock (smaller side), measured 2 Dec; decision 004
     v_min: 0.4
     v_max: 0.8                   # first low-speed runs; raise only after a full pass
     stop_dist: 0.5
