@@ -149,3 +149,90 @@ def collides(cands, obs_x, obs_y, obs_r, half_width=0.155, margin=0.10):
     gap = dist - obs_r[None, None, :] - half_width                 # (k, n, m) free space
     clearance = gap.min(axis=(1, 2))
     return clearance < margin, clearance
+
+
+def cost(offsets, last_offset, clearance, w_offset=1.0, w_change=0.5, w_clear=0.5, clear_ref=0.4):
+    """F14: cost of each candidate (lower is better).
+
+      w_offset * |target|                  stay near the racing line
+    + w_change * |target - last_offset|    keep the previous choice (no zig-zag)
+    + w_clear  * max(0, clear_ref - clearance) / clear_ref
+                                           prefer room around the obstacle
+    clearance: from collides() (inf when there is no obstacle -> no penalty).
+    """
+    offsets = np.asarray(offsets, float)
+    clearance = np.broadcast_to(np.asarray(clearance, float), offsets.shape)
+    room = np.where(np.isfinite(clearance), np.maximum(0.0, clear_ref - clearance) / clear_ref, 0.0)
+    return w_offset * np.abs(offsets) + w_change * np.abs(offsets - last_offset) + w_clear * room
+
+
+def select(ok, hit, c):
+    """F15a: index of the cheapest candidate that is feasible and collision-free, or None."""
+    ok, hit, c = np.asarray(ok, bool), np.asarray(hit, bool), np.asarray(c, float)
+    valid = ok & ~hit
+    if not valid.any():
+        return None
+    return int(np.flatnonzero(valid)[np.argmin(c[valid])])
+
+
+from dataclasses import dataclass, field  # noqa: E402
+
+
+@dataclass
+class PlannerParams:
+    offsets: tuple = (-0.6, -0.45, -0.3, -0.15, 0.0, 0.15, 0.3, 0.45, 0.6)   # m
+    shift_lengths: tuple = (2.0, 3.0, 4.0)     # m; longer shifts keep big offsets steerable
+    hold: float = 1.0                          # m past the obstacle
+    ds: float = 0.1                            # m sampling
+    max_steer: float = 0.4189                  # rad (sim); car value from S0.4
+    feas_margin: float = 0.05                  # keep 5 % steering in reserve
+    half_width: float = 0.155                  # m, car half-width
+    margin: float = 0.10                       # m, extra clearance
+    max_abs_d: float = 0.6                     # m, obstacles beyond this are off the track
+    w_offset: float = 1.0
+    w_change: float = 0.5
+    w_clear: float = 0.5
+    w_length: float = 0.05                     # per m of shift length: prefer the quicker shift
+
+
+@dataclass
+class PlanResult:
+    index: int            # chosen candidate, -1 if none
+    offset: float         # target offset of the choice (nan if none)
+    L: float              # shift length of the choice (nan if none)
+    x: np.ndarray = field(repr=False, default=None)    # chosen path, world
+    y: np.ndarray = field(repr=False, default=None)
+    s: np.ndarray = field(repr=False, default=None)
+    d: np.ndarray = field(repr=False, default=None)
+    n_feasible: int = 0
+    n_free: int = 0       # feasible and collision-free
+
+
+def plan(path, s0, d0, last_offset, obs_s, obs_d, obs_r, p=PlannerParams()):
+    """F15b: one planning cycle. Candidates for every (shift length, offset) pair,
+    feasibility (F12), obstacles on the track only (F13a), collision (F13b),
+    cost (F14), select (F15a). Obstacles are given in Frenet (s, d) + radius."""
+    from frenet_core import sd_to_xy
+    obs_s = np.atleast_1d(np.asarray(obs_s, float))
+    obs_d = np.atleast_1d(np.asarray(obs_d, float))
+    obs_r = np.broadcast_to(np.asarray(obs_r, float), obs_s.shape)
+    keep = relevant_obstacles(obs_s, obs_d, obs_r, p.max_abs_d) if obs_s.size else np.zeros(0, bool)
+    ox, oy = sd_to_xy(path, obs_s[keep], obs_d[keep]) if keep.any() else (np.zeros(0), np.zeros(0))
+    kmax = kappa_max_from_steer(p.max_steer)
+    best = None
+    n_feas = n_free = 0
+    for L in p.shift_lengths:                    # loop over 3 lengths, not over points
+        c = make_candidates(path, s0, d0, p.offsets, L, p.hold, p.ds)
+        ok, _ = feasible(c, kmax, p.feas_margin)
+        hit, clr = collides(c, np.atleast_1d(ox), np.atleast_1d(oy), obs_r[keep], p.half_width, p.margin)
+        cst = cost(c["offsets"], last_offset, clr, p.w_offset, p.w_change, p.w_clear) + p.w_length * L
+        n_feas += int(ok.sum())
+        n_free += int((ok & ~hit).sum())
+        j = select(ok, hit, cst)
+        if j is not None and (best is None or cst[j] < best[0]):
+            best = (cst[j], j, L, c)
+    if best is None:
+        return PlanResult(-1, float("nan"), float("nan"), n_feasible=n_feas, n_free=0)
+    _, j, L, c = best
+    return PlanResult(j, float(c["offsets"][j]), float(L), c["x"][j], c["y"][j], c["s"], c["d"][j],
+                      n_feas, n_free)

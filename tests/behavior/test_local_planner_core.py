@@ -11,9 +11,10 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/behavior"))
 from frenet_core import _build, load_path, xy_to_sd  # noqa: E402
 from frenet_core import sd_to_xy  # noqa: E402
-from local_planner_core import (collides, feasible, kappa_max_from_steer,  # noqa: E402
-                                make_candidates, min_shift_length, path_curvature,
-                                quintic_offset, relevant_obstacles)
+from local_planner_core import (PlannerParams, collides, cost, feasible,  # noqa: E402
+                                kappa_max_from_steer, make_candidates, min_shift_length,
+                                path_curvature, plan, quintic_offset, relevant_obstacles,
+                                select)
 
 ROUTE = ROOT / "reference/generated/uj_technical_slam_01_registered.csv"
 
@@ -262,6 +263,74 @@ class CollisionTest(unittest.TestCase):
         """The two wall pieces seen in the N2 sim check (d = -0.78, -0.63) are outside the track."""
         m = relevant_obstacles([8.0, 23.73, 18.19], [0.35, -0.78, -0.63], 0.125, max_abs_d=0.6)
         self.assertEqual(m.tolist(), [True, False, False])
+
+
+class CostSelectTest(unittest.TestCase):
+    OFF = np.array([-0.4, 0.0, 0.4])
+
+    def test_no_obstacle_prefers_line(self):
+        c = cost(self.OFF, 0.0, np.inf)
+        self.assertEqual(int(np.argmin(c)), 1)
+
+    def test_keeps_previous_side(self):
+        c = cost(self.OFF, 0.4, np.inf)                     # was on +0.4
+        self.assertLess(c[2], c[0])                         # +0.4 cheaper than -0.4
+
+    def test_more_room_is_cheaper(self):
+        c = cost(np.array([-0.4, 0.4]), 0.0, np.array([0.05, 0.35]))
+        self.assertLess(c[1], c[0])
+
+    def test_select_skips_infeasible_and_hits(self):
+        ok = np.array([True, True, False])
+        hit = np.array([False, True, False])
+        self.assertEqual(select(ok, hit, np.array([5.0, 0.0, -1.0])), 0)
+
+    def test_select_none(self):
+        self.assertIsNone(select([True, False], [True, False], [1.0, 2.0]))
+
+
+class PlanTest(unittest.TestCase):
+    P = load_path(ROUTE)
+
+    def test_free_track_stays_on_line(self):
+        for s0 in (2.0, 10.0, 20.0, 30.0):
+            r = plan(self.P, s0, 0.0, 0.0, [], [], [])
+            self.assertEqual(r.offset, 0.0)
+            self.assertGreater(r.n_feasible, 0)
+
+    def test_box_on_line_goes_around_with_margin(self):
+        for s0 in (2.0, 10.0, 20.0, 30.0):
+            r = plan(self.P, s0, 0.0, 0.0, [s0 + 3.0], [0.0], [0.125])
+            self.assertGreaterEqual(abs(r.offset), 0.3, s0)
+            ok_hit, clr = collides({"x": r.x[None], "y": r.y[None]},
+                                   *[np.atleast_1d(v) for v in sd_to_xy(self.P, s0 + 3.0, 0.0)], 0.125)
+            self.assertFalse(ok_hit[0])
+            self.assertGreaterEqual(clr[0], 0.10)
+
+    def test_box_on_the_left_goes_right(self):
+        r = plan(self.P, 10.0, 0.0, 0.0, [13.0], [0.3], [0.125])
+        self.assertLess(r.offset, 0.0)
+
+    def test_wall_piece_ignored(self):
+        r = plan(self.P, 10.0, 0.0, 0.0, [13.0], [-0.78], [0.125])
+        self.assertEqual(r.offset, 0.0)
+
+    def test_blocked_everywhere_returns_none(self):
+        boxes_d = np.linspace(-0.6, 0.6, 9)
+        r = plan(self.P, 10.0, 0.0, 0.0, np.full(9, 13.0), boxes_d, 0.125)
+        self.assertEqual(r.index, -1)
+        self.assertTrue(math.isnan(r.offset))
+
+    def test_unsteerable_returns_none(self):
+        r = plan(self.P, 30.0, 0.0, 0.0, [], [], [], PlannerParams(max_steer=0.10))
+        self.assertEqual(r.index, -1)                       # 0.10 rad cannot follow the route here
+        self.assertEqual(r.n_feasible, 0)
+
+    def test_result_path_starts_at_car(self):
+        r = plan(self.P, 10.0, 0.2, 0.2, [], [], [])
+        x0, y0 = sd_to_xy(self.P, 10.0, 0.2)
+        self.assertAlmostEqual(float(r.x[0]), float(x0), places=9)
+        self.assertAlmostEqual(float(r.y[0]), float(y0), places=9)
 
 
 if __name__ == "__main__":

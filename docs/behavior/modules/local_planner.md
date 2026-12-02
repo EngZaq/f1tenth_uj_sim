@@ -4,7 +4,7 @@ Report: 3.7.4 · Req: F4
 
 Purpose: keep the car on the team's global route and leave it only where a box is in the way. Candidate paths are sideways offsets d(s) from the route (Frenet frame, `frenet_core.py`): shift to the free side, pass the box, shift back. Paths the car cannot steer, or that hit a box or leave the track, are rejected; the cheapest remaining one goes to Pure Pursuit as `/local_path`.
 Code: `tools/behavior/local_planner_core.py` (NumPy, no ROS) · tests: `tests/behavior/test_local_planner_core.py`
-Stage status: F10 ✔ (laptop 117, `3358ad7`) · F11 ✔ (laptop 124, `aba2445`) · F12 ✔ (laptop 132, `284ded0`) · F13 ✔ workspace · F14–F15 – · node (N3) – · sim – · car –
+Stage status: F10 ✔ (laptop 117, `3358ad7`) · F11 ✔ (124, `aba2445`) · F12 ✔ (132, `284ded0`) · F13 ✔ (140, `b119276`) · F14–F15 ✔ workspace · node (N3) – · sim – · car –
 
 ## Functions
 
@@ -33,3 +33,14 @@ Stage status: F10 ✔ (laptop 117, `3358ad7`) · F11 ✔ (laptop 124, `aba2445`)
 - Why a disc and a margin: a disc is the simplest exact check for a car of 0.31 m width whose heading follows the path. The 0.10 m margin covers detector error (up to 0.12 m in s, 0.10 m in d in the N2 check) and Pure Pursuit tracking error.
 - "Seen in ≥ 2 messages before avoiding" is a time filter; it belongs in the node (N3), not in this per-scan function.
 - Tests (3 Dec, workspace): 8 cases: box on the line blocks only the centre candidate (clearance of the left candidate = 0.5 − 0.125 − 0.155 m), box on the left blocks centre and left, margin changes the verdict, no obstacles → nothing hits (clearance ∞), several obstacles → the closest counts, boxes behind or far ahead ignored, on the curved team route a box 0.4 m left blocks +0.5 but not −0.5, wall pieces from the N2 check are dropped.
+
+### F14 `cost(offsets, last_offset, clearance, w_offset=1.0, w_change=0.5, w_clear=0.5, clear_ref=0.4)`
+- Cost = w_offset·|target| (stay near the racing line) + w_change·|target − last target| (no zig-zag between cycles) + w_clear·max(0, 0.4 − clearance)/0.4 (prefer room around the box). No obstacle → no clearance penalty.
+- Why these three terms: the racing line is the fastest path (team global planner), so leaving it costs; switching sides every scan would make the steering oscillate; and the margin in F13 is a hard limit, while more room than that is still better.
+- Tests (3 Dec, workspace): no obstacle prefers the line, previous side preferred, more room cheaper.
+
+### F15 `select(ok, hit, cost)` and `plan(path, s0, d0, last_offset, obs_s, obs_d, obs_r, params) -> PlanResult`
+- `select`: cheapest candidate that is feasible and collision-free, or None.
+- `plan`: one full cycle. For every shift length (2, 3, 4 m) × target offset (−0.6 … +0.6 m in 0.15 m steps): candidates (F11) → feasibility with 5 % steering reserve (F12) → keep on-track obstacles (F13a) → collision and clearance (F13b) → cost (F14, + 0.05 per metre of shift length so the quicker shift wins a tie) → select (F15a). Returns the chosen offset, shift length and path (world x, y and Frenet s, d), or index −1 when nothing is possible (later: STOP or the Follow-the-Gap fallback).
+- Why several shift lengths: F12 showed short shifts are not steerable in corners; a longer one is (s0 = 30 m chose L = 3 m).
+- Tests (3 Dec, workspace): 7 cases on the team route: free track stays on d = 0 at four places; box on the line 3 m ahead → offset ≥ 0.3 m with ≥ 0.10 m clearance at four places (chosen ±0.45 m); box on the left → goes right; wall piece at d = −0.78 ignored; boxes across the whole track → none; max_steer 0.10 rad at s = 30 m → none (not even the line is steerable); chosen path starts at the car.
