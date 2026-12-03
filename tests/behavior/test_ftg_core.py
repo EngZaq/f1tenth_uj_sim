@@ -33,6 +33,22 @@ class PreprocessTest(unittest.TestCase):
         r, _ = preprocess(np.full(N, np.inf), ANGLE_MIN, INC, 180.0, 8.0)
         self.assertTrue(np.all(r == 8.0))
 
+    def test_all_inf_blocked_when_no_return_not_free(self):
+        r, _ = preprocess(np.full(N, np.inf), ANGLE_MIN, INC, 180.0, 8.0, no_return_free=False)
+        self.assertTrue(np.all(r == 0.0))
+
+    def test_smoothing_keeps_blocked_zero_and_makes_no_fake_near_point(self):
+        """Valid 3 m beams next to blocked ones: after smoothing the blocked beams are
+        exactly 0 and every valid beam is still 3 m (a plain average gave ~0.6-2.4 m)."""
+        raw = np.full(N, 3.0)
+        raw[500:540] = np.inf
+        r, i0 = preprocess(raw, ANGLE_MIN, INC, 180.0, 8.0, smooth_n=5, no_return_free=False)
+        blocked = np.zeros(N, bool)
+        blocked[500:540] = True
+        blocked = blocked[i0:i0 + r.size]
+        self.assertTrue(np.all(r[blocked] == 0.0))
+        self.assertTrue(np.allclose(r[~blocked], 3.0))
+
     def test_all_nan_is_all_blocked(self):
         r, _ = preprocess(np.full(N, np.nan), ANGLE_MIN, INC, 180.0, 8.0, smooth_n=5)
         self.assertTrue(np.all(r == 0.0))
@@ -388,6 +404,31 @@ class FtgStepTest(unittest.TestCase):
         raw[np.abs(ang) < math.radians(5)] = 0.3
         self.assertEqual(ftg_step(raw, ANGLE_MIN, INC, self.P).speed, 0.0)
 
+    def no_return_wall_scene(self):
+        """Walls at 0.9 m all round, a real opening 4 m deep at +/-25 deg, and the
+        right wall (-90..-35 deg) returns nothing (LakiBeam dropout)."""
+        raw, ang = self.scan()
+        raw[:] = 0.9
+        raw[np.abs(ang) < math.radians(25)] = 4.0
+        raw[(ang > math.radians(-90)) & (ang < math.radians(-35))] = np.inf
+        return raw
+
+    def test_no_return_free_aims_into_unseen_wall(self):
+        """Documents the sim rule's risk on the car: it steers full right, into the wall."""
+        out = ftg_step(self.no_return_wall_scene(), ANGLE_MIN, INC,
+                       FtgParams(max_steer=0.315, no_return_free=True))
+        self.assertEqual(out.steer, -0.315)
+
+    def test_no_return_blocked_takes_the_real_opening(self):
+        out = ftg_step(self.no_return_wall_scene(), ANGLE_MIN, INC,
+                       FtgParams(max_steer=0.315, no_return_free=False))
+        self.assertLess(abs(out.steer), math.radians(1))
+        self.assertGreater(out.speed, 0.0)
+
+    def test_all_inf_stops_when_no_return_blocked(self):
+        out = ftg_step(np.full(N, np.inf), ANGLE_MIN, INC, FtgParams(no_return_free=False))
+        self.assertEqual((out.speed, out.steer, out.aim), (0.0, 0.0, -1))
+
     def test_all_nan_stops(self):
         out = ftg_step(np.full(N, np.nan), ANGLE_MIN, INC, self.P)
         self.assertEqual((out.speed, out.steer, out.aim), (0.0, 0.0, -1))
@@ -444,6 +485,7 @@ class ParamFileTest(unittest.TestCase):
         self.assertEqual(p["drive_topic"], "/drive_shadow")
         self.assertLessEqual(p["v_max"], 1.0)
         self.assertLessEqual(p["max_steer"], 0.6)
+        self.assertIs(p["no_return_free"], False)     # decision 006: unknown = blocked on the car
 
 
 if __name__ == "__main__":

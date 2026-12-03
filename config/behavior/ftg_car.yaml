@@ -26,3 +26,4 @@ ftg:
     path_half_width: 0.20        # m, car half-width 0.155 + 0.045 margin
     disparity_threshold: 0.3     # m, range jump that marks a corner edge (0 = off)
     disparity_half_width: 0.25   # m, how far each edge is extended
+    no_return_free: false              # inf = unknown = blocked, as the team's mux (decision 006)

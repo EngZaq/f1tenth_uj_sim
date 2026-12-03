@@ -10,10 +10,11 @@ Pipeline per scan (`ftg_step`): `preprocess` → `extend_disparities` → `apply
 
 ## Functions
 
-### F1 `preprocess(ranges, angle_min, inc, fov_deg, max_range, smooth_n=1) -> (r, i0)`
+### F1 `preprocess(ranges, angle_min, inc, fov_deg, max_range, smooth_n=1, no_return_free=True) -> (r, i0)`
 - Keeps only the beams within ±fov/2 of straight ahead. Bad beams are fixed: NaN or ≤ 0 becomes 0 (blocked), +inf becomes `max_range` (free). Values are clipped, then smoothed with a moving average. `i0` maps a kept beam back to its angle.
 - Why: a NaN is an unknown range, so it is treated as blocked (safe), while inf means "no return within range", so it is treated as free (decision 001). Smoothing is a convolution, not a loop.
 - Tests (28 Nov, workspace): 10 cases: FOV crop and i0 angle, bad beams, all inf, all NaN, empty scan, inc = 0, FOV outside the scan, one beam, even window, spike averaged, input not modified.
+- **Changed 3 Dec (decision 006):** `no_return_free=False` (car) turns +inf into 0 (unknown = blocked, the team's rule). Smoothing now averages valid (> 0) neighbours only, and blocked beams stay exactly 0. Why: the old average smeared zeros into fake near points (0.18 m), whose bubble (~54°) erased the real gap. Tests: all-inf blocked; blocked/valid edge stays 0 / 3.0 m.
 
 ### F2 `apply_bubble(r, inc, car_radius) -> r`
 - Finds the closest beam with range > 0 and zeros every beam within ±ceil(atan(car_radius / d) / inc) of it. Returns a new array.
@@ -68,6 +69,7 @@ Pipeline per scan (`ftg_step`): `preprocess` → `extend_disparities` → `apply
 | v_min / v_max | 0.5 / 1.0 m/s | 0.4 / 0.8 m/s | first car runs slower; raise after a full pass |
 | stop_dist | 0.4 m | 0.5 m | more margin for real braking |
 | car_radius | 0.25 m | 0.25 m | half-width 0.155 + margin |
+| no_return_free | `true` (inf = free, decision 001) | `false` (inf = blocked, decision 006) | LakiBeam returns nothing on ~18 % of front beams even near walls |
 | others | same | same | fov 180°, max_range 10, smooth 5, min_free 1.0, centre aim, path_half_width 0.20, disparity 0.3 / 0.25 m |
 
 Car assumptions to check (S0.2, S0.4): scan topic `/scan`; LiDAR mounted facing forward (yaw 0); steering limit still 0.10 rad.
@@ -85,8 +87,9 @@ Car assumptions to check (S0.2, S0.4): scan topic `/scan`; LiDAR mounted facing 
 | 1 Dec | workspace | F1–F6, F2b, ftg_step | `71 passed` |
 | 1 Dec | Ahmad's laptop | + YAML tests | `74 passed`, commit `31c1088` |
 | 1 Dec | Gym sim run 3, no boxes | decision 003 version | ✔ 9 laps of 39.7 s, never stopped, closest wall 0.41 m, 0 contacts while driving; car hit wall after Ctrl-C (stop lost, fixed) — `results/ftg-sim-run3.md` |
+| 3 Dec | workspace | decision 006 (no-return rule + smoothing) | `157 passed`; dropout scene: old rule −0.315 rad into the unseen wall, new rule straight; offline laps unchanged at 0.4189 (4/4, 40.0–40.1 s); car settings 0.315 rad / 0.3 m/s: 4/4 no crash, no stall (0.69 laps when the 80 s harness limit ends the run) |
 | 2 Dec | Gym sim run 4, 3 boxes | same | ✔ 20.48 laps of 40.7 s, 0 contacts, closest 0.24 m, steering up to −0.397 rad; watchdog + Ctrl-C stop worked — `results/ftg-sim-run4-boxes.md` |
 
 ## Known limits (so far)
 - A car radius set too small lets the car aim at gaps it cannot pass. On the car, the radius must include a safety margin (car width 0.31 m means 0.155 m half-width, plus margin).
-- Many NaN dropouts (dark or shiny surfaces) can shrink gaps, because NaN counts as blocked. Check this on the real bag.
+- Many dropouts (NaN, and inf on the car) shrink gaps, because they count as blocked. In a wide hall, far walls out of LakiBeam range may close every gap, so the car stops. Check on real bags `174200` and `171417` (D1).

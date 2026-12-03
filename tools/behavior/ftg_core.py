@@ -7,12 +7,14 @@ angle of kept beam i = angle_min + (i0 + i) * inc, where i0 comes from preproces
 import numpy as np
 
 
-def preprocess(ranges, angle_min, inc, fov_deg, max_range, smooth_n=1):
+def preprocess(ranges, angle_min, inc, fov_deg, max_range, smooth_n=1, no_return_free=True):
     """F1: keep the front field of view, fix bad beams, smooth.
 
     Returns (r, i0): r = cleaned ranges of the kept beams (float array),
     i0 = index in the original scan of the first kept beam.
-    Bad beams: NaN or <= 0 -> 0.0 (treated as blocked); +inf -> max_range (no return = free).
+    Bad beams: NaN or <= 0 -> 0.0 (treated as blocked).
+    No return (+inf): no_return_free=True -> max_range (free, sim, decision 001);
+    False -> 0.0 (unknown = blocked, the team's car rule, decision 006).
     Everything is clipped to [0, max_range]. smooth_n: moving-average window
     (made odd; <= 1 means no smoothing); edges are padded with the edge value.
     """
@@ -27,7 +29,7 @@ def preprocess(ranges, angle_min, inc, fov_deg, max_range, smooth_n=1):
     i0, i1 = int(idx[0]), int(idx[-1])
     r = r[i0:i1 + 1].copy()
 
-    r[np.isposinf(r)] = max_range
+    r[np.isposinf(r)] = max_range if no_return_free else 0.0
     r[np.isnan(r) | (r <= 0)] = 0.0
     r = np.clip(r, 0.0, max_range)
 
@@ -35,8 +37,14 @@ def preprocess(ranges, angle_min, inc, fov_deg, max_range, smooth_n=1):
     if n % 2 == 0:
         n += 1
     if n > 1 and r.size > 1:
-        pad = np.pad(r, n // 2, mode="edge")
-        r = np.convolve(pad, np.ones(n) / n, mode="valid")
+        # Average over valid (> 0) neighbours only; blocked beams stay exactly 0.
+        # A plain average smears the zeros into their neighbours and makes fake
+        # near points (e.g. 0.18 m) that blow up the bubble (decision 006).
+        valid = (r > 0).astype(float)
+        k = np.ones(n)
+        num = np.convolve(np.pad(r * valid, n // 2, mode="edge"), k, mode="valid")
+        den = np.convolve(np.pad(valid, n // 2, mode="edge"), k, mode="valid")
+        r = np.where(valid > 0, num / np.maximum(den, 1.0), 0.0)
     return r, i0
 
 
@@ -182,6 +190,7 @@ class FtgParams:
     path_half_width: float = 0.20  # m, half-width of the straight corridor ahead that counts for speed
     disparity_threshold: float = 0.3  # m, range jump that marks a corner edge (0 = off)
     disparity_half_width: float = 0.25  # m, how far an edge is extended (half-width + margin)
+    no_return_free: bool = True  # inf beam = free (sim) or blocked (car, decision 006)
 
 
 @dataclass
@@ -201,7 +210,8 @@ def ftg_step(ranges, angle_min, inc, p):
     the wall at the side of a corner, do not stop the car (decision 003).
     No usable beam or no free gap -> speed 0, steer 0.
     """
-    r, i0 = preprocess(ranges, angle_min, inc, p.fov_deg, p.max_range, p.smooth_n)
+    r, i0 = preprocess(ranges, angle_min, inc, p.fov_deg, p.max_range, p.smooth_n,
+                       p.no_return_free)
     if r.size == 0:
         return FtgResult(0.0, 0.0, -1, (), 0.0)
     ang = angle_min + (i0 + np.arange(r.size)) * inc
