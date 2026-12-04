@@ -22,6 +22,7 @@ local_planner:
     confirm_tol: 0.3
     obstacle_memory: 2.0           # s, keep a confirmed box after the detector drops it
     obstacle_inflate: 0.07         # m added to the detector radius (it misses box corners)
+    stitch_tol: 0.20               # m, next plan starts on the previous one when the car is this close
     pose_timeout: 0.25
     obstacle_timeout: 0.5
     half_width: 0.155

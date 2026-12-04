@@ -87,3 +87,29 @@ def remember_obstacles(mem, new_x, new_y, new_r, t, keep, tol):
 
 
 EMPTY_MEMORY = (np.zeros(0), np.zeros(0), np.zeros(0), np.zeros(0))
+
+
+def stitch_start(prev_s, prev_d, s0, d0_car, slope_car, length, closed, tol):
+    """F21: where the next plan starts (d, slope, stitched?).
+
+    If the car is within `tol` m (sideways) of the previous plan at its current s, the
+    new plan starts ON the previous plan (its d and slope there), not at the car. The
+    shift then builds up across cycles even when the car lags behind its path in a
+    corner. Starting at the car every cycle left the car at d = 0.05 while +0.30 was
+    planned, and stopped it blocked before two boxes every lap (Gym full stack, 4 Dec).
+    Farther than `tol` from the plan (or no plan, or s outside it): start at the car.
+    prev_s is the previous plan's (unwrapped) s; s0 is in [0, length) on a closed route.
+    """
+    ps, pd = np.asarray(prev_s, float), np.asarray(prev_d, float)
+    if ps is None or ps.size < 2:
+        return float(d0_car), float(slope_car), False
+    s = s0
+    if closed:                                   # bring s0 next to the previous plan
+        s = ps[0] + (s0 - ps[0]) % length
+    if not (ps[0] <= s <= ps[-1]):
+        return float(d0_car), float(slope_car), False
+    d_plan = float(np.interp(s, ps, pd))
+    if abs(d0_car - d_plan) > tol:
+        return float(d0_car), float(slope_car), False
+    slope = float(np.interp(s, ps, np.gradient(pd, ps)))
+    return d_plan, slope, True

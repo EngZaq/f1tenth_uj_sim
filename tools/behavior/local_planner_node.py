@@ -36,7 +36,7 @@ from visualization_msgs.msg import Marker, MarkerArray
 
 sys.path.insert(0, str(_P(__file__).resolve().parent))
 from follow_core import (EMPTY_MEMORY, confirm_obstacles, pure_pursuit,  # noqa: E402
-                         remember_obstacles, speed_command)
+                         remember_obstacles, speed_command, stitch_start)
 from frenet_core import load_path, transform_2d, xy_to_sd, yaw_from_quaternion  # noqa: E402
 from local_planner_core import PlannerParams, frenet_slope, plan  # noqa: E402
 
@@ -63,6 +63,7 @@ class LocalPlannerNode(Node):
         P('confirm_tol', 0.3)          # m, same obstacle in two messages
         P('obstacle_memory', 2.0)      # s, a confirmed box is kept this long after the detector drops it
         P('obstacle_inflate', 0.07)    # m added to the detector radius (its circle misses box corners)
+        P('stitch_tol', 0.20)          # m, start the next plan on the previous one when the car is this close
         P('pose_timeout', 0.25)        # s
         P('obstacle_timeout', 0.5)     # s, detector silent -> stop
         P('half_width', 0.155)         # m
@@ -94,6 +95,7 @@ class LocalPlannerNode(Node):
         self.mem = EMPTY_MEMORY                                  # remembered, map frame: x, y, r, t
         self.obs_time = None
         self.last_offset = 0.0
+        self.prev_plan = (np.zeros(0), np.zeros(0))             # previous plan: s, d
         self.n = 0
         self.create_timer(1.0 / float(g('rate_hz')), self.step)
         self.get_logger().info(
@@ -158,16 +160,26 @@ class LocalPlannerNode(Node):
         x, y, yaw = p
         s0, d0 = xy_to_sd(self.path, x, y)
         os_, od, orr = self.obs
-        res = plan(self.path, s0, d0, self.last_offset, os_, od, orr, self.pp,
-                   slope0=frenet_slope(self.path, s0, yaw))
+        # Start on the previous plan when the car is close to it (stitching, F21), so a
+        # shift keeps building up even while the car lags its path in a corner.
+        d_start, slope, stitched = stitch_start(*self.prev_plan, s0, d0, frenet_slope(self.path, s0, yaw),
+                                                self.path.length, self.path.closed, float(self.g('stitch_tol')))
+        res = plan(self.path, s0, d_start, self.last_offset, os_, od, orr, self.pp, slope0=slope)
+        if res.index < 0 and stitched:                 # the plan's start is blocked: try from the car
+            res = plan(self.path, s0, d0, self.last_offset, os_, od, orr, self.pp,
+                       slope0=frenet_slope(self.path, s0, yaw))
         if res.index < 0:
+            self.prev_plan = (np.zeros(0), np.zeros(0))
             return self.stop(now, f'BLOCKED s={s0:.2f} d={d0:+.2f} n_obs={os_.size}')
         self.last_offset = res.offset
+        self.prev_plan = (res.s, res.d)
         steer, _ = pure_pursuit(x, y, yaw, res.x, res.y, float(self.g('lookahead')),
                                 self.pp_wheelbase, self.pp.max_steer)
         v_path = float(np.interp(s0 % self.path.length, self.path.s, self.path.speed)) \
             if np.isfinite(self.path.speed).all() else float('nan')
-        avoiding = abs(res.offset) > 1e-6 or abs(d0) > 0.10
+        # AVOID = a box offset is planned, or the car is still well off the line (> 0.25 m).
+        # (0.10 m labelled normal corner-tracking error as AVOID and slowed the car, 4 Dec.)
+        avoiding = abs(res.offset) > 1e-6 or abs(d0) > 0.25
         v = speed_command(v_path, float(self.g('v_max')), avoiding, float(self.g('v_avoid')))
         self.publish_drive(v, steer, now)
         self.publish_path(res, now)

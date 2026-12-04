@@ -10,7 +10,7 @@ import numpy as np
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/behavior"))
 from follow_core import (EMPTY_MEMORY, confirm_obstacles, pure_pursuit,  # noqa: E402
-                         remember_obstacles, speed_command)
+                         remember_obstacles, speed_command, stitch_start)
 
 L = 0.33          # sim wheelbase
 MAX = 0.4189
@@ -159,6 +159,63 @@ class MemoryTest(unittest.TestCase):
         m = remember_obstacles(EMPTY_MEMORY, [1.0, 5.0], [0.0, 0.0], [0.1, 0.1], 0.0, 2.0, 0.3)
         m = remember_obstacles(m, [5.02], [0.0], [0.1], 0.5, 2.0, 0.3)
         self.assertEqual(sorted(m[0].tolist()), [1.0, 5.02])
+
+
+class StitchTest(unittest.TestCase):
+    PS = np.linspace(10.0, 16.0, 61)
+    PD = 0.3 * np.clip((PS - 10.0) / 2.0, 0, 1)          # ramp 0 -> 0.3 over 2 m, then hold
+
+    def test_close_to_plan_starts_on_plan(self):
+        d, m, used = stitch_start(self.PS, self.PD, 11.0, 0.10, 0.0, 100.0, False, 0.2)
+        self.assertTrue(used)
+        self.assertAlmostEqual(d, 0.15, places=6)              # plan d at s=11, not the car's 0.10
+        self.assertAlmostEqual(m, 0.15, places=2)              # plan slope 0.3/2
+
+    def test_far_from_plan_starts_at_car(self):
+        self.assertEqual(stitch_start(self.PS, self.PD, 11.0, 0.40, 0.05, 100.0, False, 0.2),
+                         (0.40, 0.05, False))
+
+    def test_outside_plan_or_no_plan_starts_at_car(self):
+        self.assertFalse(stitch_start(self.PS, self.PD, 17.0, 0.3, 0.0, 100.0, False, 0.2)[2])
+        self.assertFalse(stitch_start(self.PS, self.PD, 9.0, 0.0, 0.0, 100.0, False, 0.2)[2])
+        self.assertFalse(stitch_start([], [], 9.0, 0.0, 0.0, 100.0, False, 0.2)[2])
+
+    def test_closed_route_wraps(self):
+        ps = np.linspace(34.0, 38.0, 41)                       # plan crosses the lap line (L = 35.3)
+        pd = np.full(ps.size, 0.3)
+        d, _, used = stitch_start(ps, pd, 1.0, 0.25, 0.0, 35.3, True, 0.2)   # s0 = 1.0 = 36.3 unwrapped
+        self.assertTrue(used)
+        self.assertAlmostEqual(d, 0.3)
+
+    def test_lagging_car_still_reaches_the_offset(self):
+        """Car with a steering bias pulling it 4 cm/m off its path (like the Gym in a corner):
+        re-planning from the car never reaches 0.45; stitched plans do (car within 0.1 m)."""
+        from frenet_core import _build, xy_to_sd
+        from local_planner_core import frenet_slope, make_candidates
+        xs = np.linspace(0.0, 40.0, 401)
+        P = _build(xs, np.zeros_like(xs), np.full(xs.size, np.nan), closed=False)
+
+        def drive(stitch, bias=0.06):
+            x, y, yaw, prev, out = 0.0, 0.0, 0.0, (np.zeros(0), np.zeros(0)), []
+            for _ in range(200):                                # 6 m at 0.6 m/s
+                s0, d0 = xy_to_sd(P, x, y)
+                d_st, m, _ = (stitch_start(*prev, s0, d0, frenet_slope(P, s0, yaw), P.length, False, 0.2)
+                              if stitch else (d0, frenet_slope(P, s0, yaw), False))
+                c = make_candidates(P, s0, d_st, [0.45], 2.0, 3.0, 0.1, slope0=m)
+                prev = (c["s"], c["d"][0])
+                steer, _ = pure_pursuit(x, y, yaw, c["x"][0], c["y"][0], 0.8, 0.33, 0.4189)
+                steer -= bias                                   # actuator bias: the car lags right
+                x += 0.6 * math.cos(yaw) * 0.05
+                y += 0.6 * math.sin(yaw) * 0.05
+                yaw += 0.6 / 0.33 * math.tan(steer) * 0.05
+                out.append((x, y))
+            return np.array(out)
+        bad, good = drive(False), drive(True)
+        self.assertLess(bad[bad[:, 0] > 4.0, 1].max(), 0.30)   # the Gym symptom: stuck well short
+        self.assertGreater(good[good[:, 0] > 4.0, 1].max(), 0.42)
+        ok = drive(True, bias=0.0)                              # no bias: small overshoot only
+        self.assertLess(ok[ok[:, 0] > 4.0, 1].max(), 0.52)
+        self.assertGreater(ok[ok[:, 0] > 4.0, 1].min(), 0.44)
 
 
 class SpeedTest(unittest.TestCase):

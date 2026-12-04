@@ -20,7 +20,8 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
-from follow_core import EMPTY_MEMORY, confirm_obstacles, pure_pursuit, remember_obstacles, speed_command  # noqa: E402
+from follow_core import (EMPTY_MEMORY, confirm_obstacles, pure_pursuit, remember_obstacles,  # noqa: E402
+                         speed_command, stitch_start)
 from frenet_core import load_path, sd_to_xy, xy_to_sd  # noqa: E402
 from local_planner_core import PlannerParams, frenet_slope, plan  # noqa: E402
 
@@ -31,7 +32,7 @@ BOXES = ((8.0, 0.35, 0.25), (17.0, -0.35, 0.25), (26.0, 0.30, 0.25))
 
 def run(max_steer=0.4189, wheelbase=0.33, v_max=1.0, v_avoid=0.6, lookahead=0.8,
         laps=1.0, dt=0.05, boxes=BOXES, start_s=0.0, half_width=0.155,
-        detector=False, drop=0.3, fov_deg=60.0, memory=2.0, seed=0):
+        detector=False, drop=0.3, fov_deg=60.0, memory=2.0, seed=0, stitch=True, bias=0.0):
     route, center = load_path(ROUTE), load_path(CENTER)
     bx, by = sd_to_xy(center, np.array([b[0] for b in boxes]), np.array([b[1] for b in boxes]))
     side = np.array([b[2] for b in boxes])
@@ -45,6 +46,7 @@ def run(max_steer=0.4189, wheelbase=0.33, v_max=1.0, v_avoid=0.6, lookahead=0.8,
     max_abs_d = 0.0
     rng = np.random.default_rng(seed)
     mem, prev = EMPTY_MEMORY, (np.zeros(0), np.zeros(0))
+    pplan = (np.zeros(0), np.zeros(0))
     while dist < laps * route.length and t < 600:
         s0, d0 = xy_to_sd(route, x, y)
         if detector:      # like the node: detector -> confirm (2 in a row) -> memory
@@ -62,7 +64,13 @@ def run(max_steer=0.4189, wheelbase=0.33, v_max=1.0, v_avoid=0.6, lookahead=0.8,
                 os_ = od = orr = np.zeros(0)
         else:
             os_, od, orr = bs, bd, side / 2.0
-        r = plan(route, s0, d0, last, os_, od, orr, pp, slope0=frenet_slope(route, s0, yaw))
+        m_car = frenet_slope(route, s0, yaw)
+        d_st, m_st, used = stitch_start(*pplan, s0, d0, m_car, route.length, route.closed, 0.2) \
+            if stitch else (d0, m_car, False)
+        r = plan(route, s0, d_st, last, os_, od, orr, pp, slope0=m_st)
+        if r.index < 0 and used:
+            r = plan(route, s0, d0, last, os_, od, orr, pp, slope0=m_car)
+        pplan = (r.s, r.d) if r.index >= 0 else (np.zeros(0), np.zeros(0))
         if r.index < 0:
             blocked += 1
             steer, v = 0.0, 0.0
@@ -71,7 +79,8 @@ def run(max_steer=0.4189, wheelbase=0.33, v_max=1.0, v_avoid=0.6, lookahead=0.8,
         else:
             last = r.offset
             steer, _ = pure_pursuit(x, y, yaw, r.x, r.y, lookahead, wheelbase, max_steer)
-            avoiding = abs(r.offset) > 1e-6 or abs(d0) > 0.10
+            steer -= bias                      # actuator bias (car lags its path)
+            avoiding = abs(r.offset) > 1e-6 or abs(d0) > 0.25
             v = speed_command(float("nan"), v_max, avoiding, v_avoid)
             avoid_t += dt if avoiding else 0.0
         x += v * math.cos(yaw) * dt
