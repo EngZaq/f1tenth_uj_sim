@@ -1,0 +1,31 @@
+# Local planner + path following (N3) for the REAL CAR. Decision 007.
+# SAFETY: drive_topic /drive_shadow (shadow, nothing listens). Never /drive. Live driving
+# only through the team mux AUTO input /exploration/drive after the team agrees (decision 005).
+# Car values: wheelbase 0.26 m (team vehicle_params.yaml), steering 0.315 rad (decision 004),
+# speed 0.3 m/s (team AUTO cap). base_link = rear-axle centre on the car.
+# OPEN: there is no route of the real track yet (team real_route.py not written) and no live
+# localization (AMCL shadow only): path_file below is the SIM route until those exist (S0.5).
+local_planner:
+  ros__parameters:
+    path_file: reference/generated/uj_technical_slam_01_registered.csv   # SIM route: replace (S0.5)
+    speed_file: ""
+    frame_id: map
+    base_frame: base_link
+    obstacles_topic: /obstacles
+    drive_topic: /drive_shadow
+    rate_hz: 20.0
+    lookahead: 0.8
+    wheelbase: 0.26
+    max_steer: 0.315
+    v_max: 0.3
+    v_avoid: 0.3
+    confirm_tol: 0.3
+    obstacle_memory: 2.0           # s, keep a confirmed box after the detector drops it
+    obstacle_inflate: 0.07         # m added to the detector radius (it misses box corners)
+    stitch_tol: 0.20               # m, next plan starts on the previous one when the car is this close
+    pose_timeout: 0.25
+    obstacle_timeout: 0.5
+    half_width: 0.155
+    margin: 0.10
+    max_abs_d: 0.6
+    hold: 1.0
