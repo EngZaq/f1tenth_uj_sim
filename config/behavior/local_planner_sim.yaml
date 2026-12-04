@@ -1,0 +1,26 @@
+# Local planner + path following (N3) for the SIMULATOR. Decision 007.
+# Run with the simulator, the obstacle detector (obstacle_detector_sim.yaml), and NOT ftg_node.
+# Write floats WITH a decimal point: ROS rejects an int for a float parameter.
+local_planner:
+  ros__parameters:
+    path_file: reference/generated/uj_technical_slam_01_registered.csv   # relative to the repo
+    speed_file: ""
+    frame_id: map
+    base_frame: ego_racecar/base_link
+    obstacles_topic: /obstacles
+    drive_topic: /drive            # simulator drives directly
+    rate_hz: 20.0
+    lookahead: 0.8                 # m, as the team's Pure Pursuit
+    wheelbase: 0.33                # m, Gym car
+    max_steer: 0.4189              # rad, Gym limit
+    v_max: 1.0
+    v_avoid: 0.6
+    confirm_tol: 0.3
+    obstacle_memory: 2.0           # s, keep a confirmed box after the detector drops it
+    obstacle_inflate: 0.07         # m added to the detector radius (it misses box corners)
+    pose_timeout: 0.25
+    obstacle_timeout: 0.5
+    half_width: 0.155
+    margin: 0.10
+    max_abs_d: 0.6
+    hold: 1.0

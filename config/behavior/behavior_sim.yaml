@@ -1,0 +1,20 @@
+# Behaviour state machine (N4) for the SIMULATOR.
+# Start local_planner_node with -p drive_topic:=/planner/drive and ftg_node with
+# -p drive_topic:=/ftg/drive; this node alone publishes drive_topic.
+behavior:
+  ros__parameters:
+    scan_topic: /scan
+    status_topic: /local_planner/status
+    planner_cmd_topic: /planner/drive
+    ftg_cmd_topic: /ftg/drive
+    drive_topic: /drive
+    rate_hz: 20.0
+    scan_timeout: 0.25
+    status_timeout: 0.25
+    cmd_timeout: 0.2
+    pose_lost_time: 0.3
+    pose_back_time: 1.0
+    back_max_d: 0.30
+    blocked_time: 3.0
+    clear_time: 0.5
+    on_line_d: 0.10

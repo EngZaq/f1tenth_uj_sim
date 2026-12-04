@@ -4,7 +4,7 @@ Report: 3.7.4 · Req: F4
 
 Purpose: keep the car on the team's global route and leave it only where a box is in the way. Candidate paths are sideways offsets d(s) from the route (Frenet frame, `frenet_core.py`): shift to the free side, pass the box, shift back. Paths the car cannot steer, or that hit a box or leave the track, are rejected; the cheapest remaining one goes to Pure Pursuit as `/local_path`.
 Code: `tools/behavior/local_planner_core.py` (NumPy, no ROS) · tests: `tests/behavior/test_local_planner_core.py`
-Stage status: F10 ✔ (laptop 117, `3358ad7`) · F11 ✔ (124, `aba2445`) · F12 ✔ (132, `284ded0`) · F13 ✔ (140, `b119276`) · F14–F15 ✔ workspace · node (N3) – · sim – · car –
+Stage status: F10 ✔ (laptop 117, `3358ad7`) · F11 ✔ (124, `aba2445`) · F12 ✔ (132, `284ded0`) · F13 ✔ (140, `b119276`) · F14–F15 ✔ workspace · node (N3) ✔ workspace (decision 007) · sim – · car –
 
 ## Functions
 
@@ -44,3 +44,49 @@ Stage status: F10 ✔ (laptop 117, `3358ad7`) · F11 ✔ (124, `aba2445`) · F12
 - `plan`: one full cycle. For every shift length (2, 3, 4 m) × target offset (−0.6 … +0.6 m in 0.15 m steps): candidates (F11) → feasibility with 5 % steering reserve (F12) → keep on-track obstacles (F13a) → collision and clearance (F13b) → cost (F14, + 0.05 per metre of shift length so the quicker shift wins a tie) → select (F15a). Returns the chosen offset, shift length and path (world x, y and Frenet s, d), or index −1 when nothing is possible (later: STOP or the Follow-the-Gap fallback).
 - Why several shift lengths: F12 showed short shifts are not steerable in corners; a longer one is (s0 = 30 m chose L = 3 m).
 - Tests (3 Dec, workspace): 7 cases on the team route: free track stays on d = 0 at four places; box on the line 3 m ahead → offset ≥ 0.3 m with ≥ 0.10 m clearance at four places (chosen ±0.45 m); box on the left → goes right; wall piece at d = −0.78 ignored; boxes across the whole track → none; max_steer 0.10 rad at s = 30 m → none (not even the line is steerable); chosen path starts at the car.
+
+### F15 changes (3 Dec, decision 007): `PlannerParams.wheelbase`, `horizon`, `beside`
+- `wheelbase` (sim 0.33, car 0.26) is used for κ_max, the same value as the follower.
+- **Hold past the box:** the offset is held until `hold` m past the furthest box within `horizon` (6 m). With a fixed 1 m hold, a box 5 m ahead made every candidate collide, and the car stopped for good.
+- **Margin per box:** for a box beside the car (centre ≤ `beside` = 0.5 m ahead of the rear axle) that the car is already sideways clear of, the margin is lowered to the current sideways gap. A box behind the rear axle gets no margin. Boxes ahead keep the full 0.10 m. `collides()` now takes one margin per obstacle.
+- Tests (3 Dec, workspace): box 5–5.5 m ahead at car limits is not blocked (4 places); hold reaches 0.5 m past the box; beside the box with 0.05 m sideways gap → accepted, keeps the gap, never touches; box behind → stays on the line; box 0.8 m ahead keeps the full margin; wheelbase 0.26 keeps more candidates than 0.33.
+
+## Path following (N3): `tools/behavior/follow_core.py` — decision 007
+
+### F17 `pure_pursuit(x, y, yaw, path_x, path_y, lookahead, wheelbase, max_steer) -> (steer, i)`
+- Target = the first path point at or after the nearest one that is ≥ lookahead away (else the last point); steer = atan(wheelbase·2·y_c / l_d²), clamped.
+- Why: the team's Pure Pursuit reads a fixed file, but our path changes every cycle. Same algorithm and lookahead (0.8 m) as the team's.
+- Tests (3 Dec, workspace): 13 cases: straight, sign left/right, exact formula, circle gives atan(L/R), heading used, clamp, points behind skipped, short path, empty, bad parameters; closed loop from 0.4 m off reaches < 3 cm within 4 m; follows a 0.45 m avoidance shift with < 0.10 m error; car values (0.26 m, 0.315 rad) hold a 2 m circle within 5 cm.
+
+### F18 `confirm_obstacles(prev_x, prev_y, cur_x, cur_y, tol)` and F19 `speed_command(v_path, v_max, avoiding, v_avoid)`
+- F18 keeps only obstacles seen in two messages in a row (within 0.3 m), so a single stray detection never makes the car swerve. F19: speed = min(route speed, v_max), and ≤ v_avoid while off the line.
+- Tests (3 Dec, workspace): 7 cases.
+
+### Node `tools/behavior/local_planner_node.py`
+```
+TF map <- base_frame ──┐
+/obstacles ────────────┼─► local_planner ──► drive_topic (sim /drive, car /drive_shadow)
+                       │                └──► /local_path, /local_planner/status ("FOLLOW|AVOID|STOP ...")
+```
+- Speed 0 when the pose is older than 0.25 s, when the detector has been silent for 0.5 s, or when the planner says blocked; speed 0 for 0.3 s on Ctrl-C.
+
+| Parameter | Sim (`local_planner_sim.yaml`) | Car (`local_planner_car.yaml`) |
+|---|---|---|
+| base_frame | `ego_racecar/base_link` | `base_link` (rear axle) |
+| drive_topic | `/drive` | `/drive_shadow` |
+| wheelbase / max_steer | 0.33 / 0.4189 | 0.26 / 0.315 |
+| v_max / v_avoid | 1.0 / 0.6 | 0.3 / 0.3 |
+| path_file | team sim route | **sim route until the team has a car route (S0.5)** |
+
+### Evidence (3 Dec)
+| Where | What | Result |
+|---|---|---|
+| workspace | all behaviour tests | `187 passed` |
+| offline loop (`lp_offline_run.py`) | sim limits, 3 boxes, 4 starts | 4/4 laps, 0 contacts, 0 blocked |
+| offline loop | **car limits** (0.315 rad, 0.26 m, 0.3 m/s) | **4/4 laps, 0 contacts, 0 blocked**, box corner ≥ 0.051 m |
+| node + stand-in ROS | sim YAML | 1.18 laps / 55 s, 0 contacts; stale pose → STOP; silent detector → STOP |
+
+### F10/F15 change (3 Dec, Gym run R3a): the shift continues across re-plans
+- `quintic_offset(d0, d1, L, s, slope0=0)` now also matches the start slope d′(0) = `slope0` (d″(0) = 0, end conditions unchanged). `make_candidates(..., slope0)`, `plan(..., slope0)`, and `frenet_slope(path, s0, yaw)` = tan(yaw − route heading), clipped to ±1.
+- Why: with a flat start at every 20 Hz re-plan, the target slid ahead with the car, which never reached the offset (Gym: d stayed at +0.06 while +0.45 was chosen, then STOP BLOCKED before the box).
+- Tests (3 Dec, workspace): all six boundary conditions, slope 0 = the old shift, derivatives match numeric ones, `frenet_slope` values and clip, a re-planned shift reaches > 0.40 of 0.45 m by 4 m, and the flat restart falls short (documents the bug). `222 passed`. Offline loop after the fix: sim and car limits each 4/4 laps, 0 contacts, 0 blocked.

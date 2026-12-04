@@ -10,25 +10,38 @@ AND its curvature are continuous: the steering never has to jump.
 import numpy as np
 
 
-def quintic_offset(d0, d1, L, s):
+def quintic_offset(d0, d1, L, s, slope0=0.0):
     """F10: smooth sideways shift from d0 (at s=0) to d1 (at s=L).
 
-    d(s) = d0 + (d1 - d0) * (10u^3 - 15u^4 + 6u^5),  u = s / L clipped to [0, 1].
-    Slope and second derivative are 0 at both ends, so the path joins the route
-    (and the held offset) without a kink or a steering jump.
+    Default (slope0 = 0): d(s) = d0 + (d1 - d0) * (10u^3 - 15u^4 + 6u^5), u = s / L.
+    slope0 = the car's current sideways slope dd/ds (3 Dec): the shift starts with that
+    slope, so a path re-planned every cycle CONTINUES the shift already under way.
+    With slope 0 at every re-plan, the shift restarted flat each cycle, the target slid
+    ahead with the car and the car never reached the offset (Gym run R3a, 3 Dec).
+    Boundary conditions: d(0)=d0, d'(0)=slope0, d''(0)=0, d(L)=d1, d'(L)=0, d''(L)=0.
     Returns (d, dd_ds, d2d_ds2) for s (scalar or array). Before 0: d0; after L: d1.
-    Peak |d''| = 5.7735 * |d1 - d0| / L^2 (at u = 0.211 and 0.789).
+    Peak |d''| = 5.7735 * |d1 - d0| / L^2 when slope0 = 0.
     """
     if L <= 0:
         raise ValueError("L must be > 0")
     s = np.asarray(s, dtype=float)
     u = np.clip(s / L, 0.0, 1.0)
     inside = (s > 0) & (s < L)
-    dd = d1 - d0
-    d = d0 + dd * (10 * u**3 - 15 * u**4 + 6 * u**5)
-    d1s = np.where(inside, dd * (30 * u**2 - 60 * u**3 + 30 * u**4) / L, 0.0)
-    d2s = np.where(inside, dd * (60 * u - 180 * u**2 + 120 * u**3) / L**2, 0.0)
+    D, P = d1 - d0, slope0 * L
+    a3, a4, a5 = 10 * D - 6 * P, -15 * D + 8 * P, 6 * D - 3 * P
+    d = d0 + P * u + a3 * u**3 + a4 * u**4 + a5 * u**5
+    d1s = np.where(inside, (P + 3 * a3 * u**2 + 4 * a4 * u**3 + 5 * a5 * u**4) / L, 0.0)
+    d2s = np.where(inside, (6 * a3 * u + 12 * a4 * u**2 + 20 * a5 * u**3) / L**2, 0.0)
     return d, d1s, d2s
+
+
+def frenet_slope(path, s0, yaw):
+    """Car's sideways slope dd/ds from its heading: tan(yaw - route heading at s0),
+    clipped to +/-1 (45 deg) so a car turned across the route cannot blow up a shift."""
+    from frenet_core import _frame
+    _, _, h, _ = _frame(path, np.asarray([s0], float))
+    e = (yaw - float(h[0]) + np.pi) % (2 * np.pi) - np.pi
+    return float(np.clip(np.tan(e), -1.0, 1.0))
 
 
 def min_shift_length(delta_d, kappa_max):
@@ -39,7 +52,7 @@ def min_shift_length(delta_d, kappa_max):
     return float(np.sqrt(5.7735 * abs(delta_d) / kappa_max))
 
 
-def make_candidates(path, s0, d0, offsets, L, hold, ds=0.1, L_back=None):
+def make_candidates(path, s0, d0, offsets, L, hold, ds=0.1, L_back=None, slope0=0.0):
     """F11: one candidate per target offset, sampled every ds along the route.
 
     Each candidate, measured from the car at s0 (offset d0):
@@ -67,7 +80,7 @@ def make_candidates(path, s0, d0, offsets, L, hold, ds=0.1, L_back=None):
     d = np.empty((k, n)); d1 = np.empty((k, n)); d2 = np.empty((k, n))
     out_ = u <= L + hold
     for j, tgt in enumerate(offsets):                      # loop over a handful of candidates
-        a = quintic_offset(d0, tgt, L, u)
+        a = quintic_offset(d0, tgt, L, u, slope0)
         b = quintic_offset(tgt, 0.0, Lb, u - (L + hold))
         for arr, i in ((d, 0), (d1, 1), (d2, 2)):
             arr[j] = np.where(out_, a[i], b[i])
@@ -137,6 +150,8 @@ def collides(cands, obs_x, obs_y, obs_r, half_width=0.155, margin=0.10):
     Distances are in world coordinates (exact, also in corners).
     Returns (hit (k,) bool, clearance (k,) m) where clearance = smallest
     (distance - obs_r - half_width) over the candidate; +inf if there are no obstacles.
+    margin may be one value or one per obstacle (plan() lowers it for a box the car is
+    already closer to than the margin, so the car is not trapped beside it).
     """
     obs_x = np.atleast_1d(np.asarray(obs_x, float))
     obs_y = np.atleast_1d(np.asarray(obs_y, float))
@@ -148,7 +163,9 @@ def collides(cands, obs_x, obs_y, obs_r, half_width=0.155, margin=0.10):
     dist = np.hypot(x[:, :, None] - obs_x[None, None, :], y[:, :, None] - obs_y[None, None, :])
     gap = dist - obs_r[None, None, :] - half_width                 # (k, n, m) free space
     clearance = gap.min(axis=(1, 2))
-    return clearance < margin, clearance
+    m = np.broadcast_to(np.asarray(margin, float), obs_x.shape)
+    hit = (gap < m[None, None, :]).any(axis=(1, 2))
+    return hit, clearance
 
 
 def cost(offsets, last_offset, clearance, w_offset=1.0, w_change=0.5, w_clear=0.5, clear_ref=0.4):
@@ -182,9 +199,12 @@ from dataclasses import dataclass, field  # noqa: E402
 class PlannerParams:
     offsets: tuple = (-0.6, -0.45, -0.3, -0.15, 0.0, 0.15, 0.3, 0.45, 0.6)   # m
     shift_lengths: tuple = (2.0, 3.0, 4.0)     # m; longer shifts keep big offsets steerable
-    hold: float = 1.0                          # m past the obstacle
+    hold: float = 1.0                          # m, offset held at least this far past the furthest box ahead
+    horizon: float = 6.0                       # m, boxes further ahead do not set the hold yet
+    beside: float = 0.5                        # m, box centre at most this far ahead of the rear axle = beside the car
     ds: float = 0.1                            # m sampling
     max_steer: float = 0.4189                  # rad (sim); car value from S0.4
+    wheelbase: float = WHEELBASE               # m, sim 0.33; car 0.26 (team vehicle_params)
     feas_margin: float = 0.05                  # keep 5 % steering in reserve
     half_width: float = 0.155                  # m, car half-width
     margin: float = 0.10                       # m, extra clearance
@@ -208,23 +228,52 @@ class PlanResult:
     n_free: int = 0       # feasible and collision-free
 
 
-def plan(path, s0, d0, last_offset, obs_s, obs_d, obs_r, p=PlannerParams()):
+def plan(path, s0, d0, last_offset, obs_s, obs_d, obs_r, p=PlannerParams(), slope0=0.0):
     """F15b: one planning cycle. Candidates for every (shift length, offset) pair,
     feasibility (F12), obstacles on the track only (F13a), collision (F13b),
-    cost (F14), select (F15a). Obstacles are given in Frenet (s, d) + radius."""
+    cost (F14), select (F15a). Obstacles are given in Frenet (s, d) + radius.
+    slope0 = the car's sideways slope dd/ds now (see frenet_slope), so a shift under way
+    continues instead of restarting flat each cycle."""
     from frenet_core import sd_to_xy
     obs_s = np.atleast_1d(np.asarray(obs_s, float))
     obs_d = np.atleast_1d(np.asarray(obs_d, float))
     obs_r = np.broadcast_to(np.asarray(obs_r, float), obs_s.shape)
     keep = relevant_obstacles(obs_s, obs_d, obs_r, p.max_abs_d) if obs_s.size else np.zeros(0, bool)
     ox, oy = sd_to_xy(path, obs_s[keep], obs_d[keep]) if keep.any() else (np.zeros(0), np.zeros(0))
-    kmax = kappa_max_from_steer(p.max_steer)
+    kmax = kappa_max_from_steer(p.max_steer, p.wheelbase)
+    # Hold the offset until `hold` m past the furthest obstacle ahead (within the horizon).
+    # A fixed 1 m hold made every offset candidate shift back right at a box 5 m ahead:
+    # all candidates hit, the car stopped and never got closer (offline loop, 3 Dec).
+    # Margin per obstacle: for a box BESIDE the car (centre at most `beside` m ahead of
+    # the rear axle) that the car is already sideways clear of but inside the margin
+    # (tracking error while passing), the margin is lowered to that sideways gap, so
+    # paths that keep the gap are accepted. A fixed margin made every path 'collide'
+    # and stopped the car beside the box (offline loop, 3 Dec). Boxes ahead keep the
+    # full margin (a box straight ahead still stops the car).
+    marg = np.full(int(keep.sum()), p.margin)
+    if keep.any():
+        rel = obs_s[keep] - s0
+        if path.closed:
+            rel = (rel + path.length / 2) % path.length - path.length / 2
+        lat = np.abs(obs_d[keep] - d0) - obs_r[keep] - p.half_width
+        beside = (rel <= p.beside) & (lat >= 0)
+        marg = np.where(beside, np.clip(lat - 0.01, 0.0, p.margin), p.margin)
+        marg = np.where(rel < 0, 0.0, marg)        # centre behind the rear axle: driving on only moves away
+    far = None
+    if keep.any():
+        ahead = obs_s[keep] - s0
+        if path.closed:
+            ahead = ahead % path.length
+        inside = (ahead > 0) & (ahead <= p.horizon)
+        if inside.any():
+            far = float((ahead[inside] + obs_r[keep][inside]).max())
     best = None
     n_feas = n_free = 0
     for L in p.shift_lengths:                    # loop over 3 lengths, not over points
-        c = make_candidates(path, s0, d0, p.offsets, L, p.hold, p.ds)
+        hold = p.hold if far is None else max(p.hold, far + p.hold - L)
+        c = make_candidates(path, s0, d0, p.offsets, L, hold, p.ds, slope0=slope0)
         ok, _ = feasible(c, kmax, p.feas_margin)
-        hit, clr = collides(c, np.atleast_1d(ox), np.atleast_1d(oy), obs_r[keep], p.half_width, p.margin)
+        hit, clr = collides(c, np.atleast_1d(ox), np.atleast_1d(oy), obs_r[keep], p.half_width, marg)
         cst = cost(c["offsets"], last_offset, clr, p.w_offset, p.w_change, p.w_clear) + p.w_length * L
         n_feas += int(ok.sum())
         n_free += int((ok & ~hit).sum())

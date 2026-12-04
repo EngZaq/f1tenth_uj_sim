@@ -326,11 +326,140 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(r.index, -1)                       # 0.10 rad cannot follow the route here
         self.assertEqual(r.n_feasible, 0)
 
+    def test_box_far_ahead_is_not_a_deadlock(self):
+        """Box on the line 5-6 m ahead (car limits): a short hold returned every offset
+        candidate to the line right at the box -> 'blocked' -> the car stopped for good
+        (offline loop, 3 Dec). The offset must be held until past the box."""
+        for s0 in (2.0, 10.0, 20.0, 29.0):
+            for ahead in (5.0, 5.5):
+                r = plan(self.P, s0, 0.0, 0.0, [(s0 + ahead) % self.P.length], [0.0], [0.125],
+                         PlannerParams(max_steer=0.315, wheelbase=0.26))
+                self.assertGreaterEqual(r.index, 0, f"s0={s0} ahead={ahead}")
+                self.assertGreaterEqual(abs(r.offset), 0.3, f"s0={s0} ahead={ahead}")
+
+    def test_inside_margin_beside_box_is_not_a_deadlock(self):
+        """Car passing a box (box 0.2 m ahead of the rear axle), sideways only 0.05 m clear,
+        i.e. inside the 0.10 m margin (tracking error): every path 'collided' -> stop beside
+        the box (offline loop, 3 Dec). A path that keeps the sideways gap must be accepted."""
+        from frenet_core import sd_to_xy
+        for s0 in (5.0, 12.0, 20.0):
+            sb, db, rb = s0 + 0.2, 0.0, 0.125
+            d0 = -0.33                                   # 0.36 m from the box centre < 0.38
+            r = plan(self.P, s0, d0, -0.45, [sb], [db], [rb])
+            self.assertGreaterEqual(r.index, 0, f"s0={s0}")
+            bx, by = sd_to_xy(self.P, sb, db)
+            dist = np.hypot(r.x - bx, r.y - by)
+            self.assertGreaterEqual(dist.min(), abs(d0 - db) - 0.011)   # keeps the sideways gap
+            self.assertGreater(dist.min(), rb + 0.155)                  # never touches
+
+    def test_box_close_ahead_keeps_full_margin(self):
+        """Box 0.8 m ahead on the line: no relaxed margin (it is not beside the car)."""
+        for s0 in (5.0, 12.0, 20.0):
+            r = plan(self.P, s0, 0.0, 0.0, [s0 + 0.8], [0.0], [0.125])
+            if r.index >= 0:
+                from frenet_core import sd_to_xy
+                bx, by = sd_to_xy(self.P, s0 + 0.8, 0.0)
+                self.assertGreaterEqual(np.hypot(r.x - bx, r.y - by).min(), 0.125 + 0.155 + 0.10 - 1e-9)
+
+    def test_box_behind_never_blocks(self):
+        for s0 in (5.0, 12.0, 20.0):
+            r = plan(self.P, s0, 0.0, 0.0, [s0 - 0.3], [0.1], [0.125])
+            self.assertEqual(r.offset, 0.0, f"s0={s0}")
+
+    def test_hold_reaches_past_the_box(self):
+        """The chosen path keeps its offset until at least `hold` m past the box."""
+        s0, sb = 10.0, 15.0
+        r = plan(self.P, s0, 0.0, 0.0, [sb], [0.0], [0.125])
+        at = np.abs(r.s - (sb + 0.125 + 0.5)) < 0.06
+        self.assertTrue(at.any())
+        self.assertAlmostEqual(float(r.d[at][0]), r.offset, places=6)
+
+    def test_wheelbase_is_used(self):
+        """Shorter wheelbase = tighter turns: at 0.315 rad the car (0.26 m) keeps at least
+        as many candidates as the sim wheelbase (0.33 m), and strictly more somewhere."""
+        more = False
+        for s0 in (5.0, 15.0, 25.0, 30.0):
+            a = plan(self.P, s0, 0.0, 0.0, [], [], [], PlannerParams(max_steer=0.315, wheelbase=0.33))
+            b = plan(self.P, s0, 0.0, 0.0, [], [], [], PlannerParams(max_steer=0.315, wheelbase=0.26))
+            self.assertGreaterEqual(b.n_feasible, a.n_feasible)
+            more = more or b.n_feasible > a.n_feasible
+        self.assertTrue(more)
+
     def test_result_path_starts_at_car(self):
         r = plan(self.P, 10.0, 0.2, 0.2, [], [], [])
         x0, y0 = sd_to_xy(self.P, 10.0, 0.2)
         self.assertAlmostEqual(float(r.x[0]), float(x0), places=9)
         self.assertAlmostEqual(float(r.y[0]), float(y0), places=9)
+
+
+class ShiftUnderWayTest(unittest.TestCase):
+    """Gym run R3a (3 Dec): re-planning every cycle with a FLAT start made the target slide
+    ahead with the car; it never reached the offset and stopped blocked before the box."""
+
+    def test_quintic_with_start_slope_meets_all_six_conditions(self):
+        from local_planner_core import quintic_offset
+        L, d0, d1, m = 2.5, 0.1, 0.45, 0.2
+        d, d1s, d2s = quintic_offset(d0, d1, L, np.array([1e-9, L - 1e-9]), m)
+        self.assertAlmostEqual(d[0], d0, places=6)
+        self.assertAlmostEqual(d1s[0], m, places=6)
+        self.assertAlmostEqual(d2s[0], 0.0, places=5)
+        self.assertAlmostEqual(d[1], d1, places=6)
+        self.assertAlmostEqual(d1s[1], 0.0, places=5)
+        self.assertAlmostEqual(d2s[1], 0.0, places=5)
+
+    def test_zero_slope_is_the_old_shift(self):
+        from local_planner_core import quintic_offset
+        u = np.linspace(0, 3, 31)
+        np.testing.assert_allclose(quintic_offset(0.0, 0.4, 3.0, u)[0], quintic_offset(0.0, 0.4, 3.0, u, 0.0)[0])
+
+    def test_derivatives_match_numeric_with_slope(self):
+        from local_planner_core import quintic_offset
+        s = np.linspace(0.05, 1.95, 39)
+        h = 1e-6
+        d, d1s, d2s = quintic_offset(-0.1, 0.3, 2.0, s, -0.15)
+        dp = quintic_offset(-0.1, 0.3, 2.0, s + h, -0.15)[0]
+        dm = quintic_offset(-0.1, 0.3, 2.0, s - h, -0.15)[0]
+        np.testing.assert_allclose(d1s, (dp - dm) / (2 * h), atol=1e-6)
+        H = 1e-4                                          # 2nd difference needs a larger step (rounding)
+        dP = quintic_offset(-0.1, 0.3, 2.0, s + H, -0.15)[0]
+        dM = quintic_offset(-0.1, 0.3, 2.0, s - H, -0.15)[0]
+        np.testing.assert_allclose(d2s, (dP - 2 * d + dM) / H**2, atol=1e-4)
+
+    def test_frenet_slope(self):
+        from local_planner_core import frenet_slope
+        P = load_path(ROUTE)
+        for s0 in (3.0, 20.0):
+            h = float(np.interp(s0, P.s, P.h))
+            self.assertAlmostEqual(frenet_slope(P, s0, h), 0.0, places=2)
+            self.assertAlmostEqual(frenet_slope(P, s0, h + math.radians(10)), math.tan(math.radians(10)), places=2)
+            self.assertEqual(frenet_slope(P, s0, h + 1.5), 1.0)
+
+    def drive(self, use_slope):
+        """Straight 30 m route, replan every 0.05 s at 0.6 m/s toward a fixed target 0.45 m."""
+        from follow_core import pure_pursuit
+        from frenet_core import _build, xy_to_sd
+        from local_planner_core import frenet_slope, make_candidates
+        xs = np.linspace(0.0, 30.0, 301)
+        P = _build(xs, np.zeros_like(xs), np.full(xs.size, np.nan), closed=False)
+        x, y, yaw, ds = 0.0, 0.0, 0.0, []
+        for _ in range(int(6.0 / 0.03)):                 # 6 m
+            s0, d0 = xy_to_sd(P, x, y)
+            m = frenet_slope(P, s0, yaw) if use_slope else 0.0
+            c = make_candidates(P, s0, d0, [0.45], 2.0, 3.0, 0.1, slope0=m)
+            steer, _ = pure_pursuit(x, y, yaw, c["x"][0], c["y"][0], 0.8, 0.33, 0.4189)
+            x += 0.6 * math.cos(yaw) * 0.05
+            y += 0.6 * math.sin(yaw) * 0.05
+            yaw += 0.6 / 0.33 * math.tan(steer) * 0.05
+            ds.append((x, y))
+        return np.array(ds)
+
+    def test_replanned_shift_reaches_the_offset(self):
+        tr = self.drive(use_slope=True)
+        self.assertGreater(tr[tr[:, 0] > 4.0, 1].min(), 0.40)   # within 5 cm of 0.45 by 4 m
+
+    def test_flat_restart_does_not_reach_it_documents_the_bug(self):
+        bad, good = self.drive(False), self.drive(True)
+        self.assertLess(bad[bad[:, 0] > 2.5, 1].min(), good[good[:, 0] > 2.5, 1].min())
 
 
 if __name__ == "__main__":
