@@ -3,7 +3,8 @@
 
 Subscribes  scan_topic   sensor_msgs/LaserScan          (default /scan)
 Publishes   drive_topic  ackermann_msgs/AckermannDriveStamped
-              sim: /drive          car: /drive_shadow first, /drive_auto only behind drive_gate
+              sim: /drive          car: /drive_shadow only (live on the car = team
+              reactive_driver mode:=ftg calling ftg_core.ftg_desired, SPRINT Phase 2c)
             marker_topic visualization_msgs/MarkerArray  (default /ftg/markers)
               green sphere = aim point, two blue cubes = gap ends (scan frame)
 
@@ -80,7 +81,9 @@ class FtgNode(Node):
                 values[c.name] = type(values[c.name])(c.value)
         new = FtgParams(**values)
         if new.aim_mode not in ('farthest', 'centre') or not (0 <= new.v_min <= new.v_max) \
-                or not (0 < new.stop_dist < new.slow_dist) or new.max_steer <= 0:
+                or not (0 < new.stop_dist < new.slow_dist) or new.max_steer <= 0 \
+                or new.steer_mode not in ('angle', 'pursuit') or new.fill_unknown_max < 0 \
+                or new.wheelbase <= 0 or new.pursuit_max_dist <= 0:
             return SetParametersResult(successful=False, reason='invalid FTG parameters')
         self.params = new
         self.get_logger().info(f'parameters now: {self.params}')

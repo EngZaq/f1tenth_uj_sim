@@ -24,3 +24,8 @@ ftg:
     disparity_threshold: 0.3     # m, range jump that marks a corner edge (0 = off)
     disparity_half_width: 0.25   # m, how far each edge is extended
     no_return_free: true                # inf = free (decision 001)
+    fill_unknown_max: 0          # off in the sim: the Gym LiDAR has no dropouts (car: 6, review W1)
+    steer_mode: angle            # beam angle as wheel angle, as in runs R1-R4b (car: pursuit, review W5)
+    lidar_x: 0.0                 # m, only used by steer_mode pursuit
+    wheelbase: 0.33              # m, Gym car; only used by steer_mode pursuit
+    pursuit_max_dist: 1.2        # m, only used by steer_mode pursuit

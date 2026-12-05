@@ -52,6 +52,21 @@ Pipeline per scan (`ftg_step`): `preprocess` → `extend_disparities` → `apply
 - Default aim is `centre` since 1 Dec: `farthest` stalled at every start in the offline laps (decision 003).
 - Tests (1 Dec, workspace): 10 cases: straight corridor gives straight at full speed, box beside steers away and keeps moving, box ahead with wall right gives full left and slower, wall close ahead stops, box close ahead stops, all NaN stops, empty scan stops, no free gap stops, gap/aim in original indices, steering never above the limit.
 
+### F1b `fill_short_unknown(r, max_run) -> r` (added 6 Dec, P3, decision 008)
+- Runs of at most `max_run` blocked/unknown beams (0) with a valid beam on both sides take the **nearer** of the two neighbour ranges. Longer runs and runs at the array edge stay 0 (blocked). `max_run` 0 = off. Called in the pipeline right after F1.
+- **Why the nearer neighbour, not interpolation or "free":** it can only shrink free space, so an unseen wall is never turned into a gap (decision 001 option 4 and decision 006 still hold); one silent beam no longer splits the forward gap (review W1).
+- Tests (6 Dec, workspace): single gap, run = max, run > max stays, edge run stays, off at 0, never above either neighbour (500 random beams, 20 % unknown), input not modified.
+
+### F5b `steer_to_target(angle, dist, p) -> float` (added 6 Dec, P2, decision 008)
+- `steer_mode: angle`: the beam angle (the old F5 behaviour). `steer_mode: pursuit`: rear-axle pure pursuit to the aim point d = min(dist, `pursuit_max_dist`) along the beam, laser `lidar_x` ahead of the rear axle: δ = atan(2·L·y / (x² + y²)). Clamped to ±`max_steer`.
+- **Why pursuit on the car:** the beam angle is the direction of the point, not the wheel angle that reaches it; a point 3 m away at 10° needs 0.030 rad, not 0.175 rad (review W5). With the car's 0.15–0.35 s steering delay the 6× too large command would weave. Same law as the team's gap mode (`pursuit_steer`).
+- Tests (6 Dec, workspace): 3 m at 10° = 0.0301 rad, angle mode = beam angle, sign and limit, distance cap, unknown mode raises.
+
+### `_plan(...)` + `ftg_desired(angles, ranges, p) -> (steer | None, info)` (added 6 Dec, P1, decision 008)
+- `_plan` runs F1, F1b, the in-path closest, F2b, F2, F3, F4 once; `ftg_step` (sim node) and `ftg_desired` (team driver) both use it, so the car and the sim share one pipeline. In `steer_mode: angle` `ftg_step` is exactly the 1 Dec code path.
+- `ftg_desired` is the contract of the team's `reactive_driver` `gap_desired(a, r, p)`: beam angles + ranges (invalid = inf), returns the steering and `info` (`reason`, `aim_deg`, `gap_deg`, `closest_m`) or `(None, {"reason": "NO_GAP"})`. No speed: on the car the team driver owns speed, AUTO gating, ramp and the swept-path check (SPRINT Phase 2c).
+- Tests (6 Dec, workspace): same steer as `ftg_step` (car and sim params), no gap → None, all unknown → None, box ahead → steers away, empty / one-beam input → None; review lane table 1.1 / 2.2 / 2.6 m × 0–4 silent beams → |steer| < 0.05 rad and moving (was −0.292 / +0.315); 20-beam dropout ahead stays blocked.
+
 ## Node (N1): `tools/behavior/ftg_node.py`
 ```
 /scan (LaserScan) ──► ftg ──► drive_topic (AckermannDriveStamped)   sim /drive · car /drive_shadow → later /drive_auto
@@ -64,12 +79,16 @@ Pipeline per scan (`ftg_step`): `preprocess` → `extend_disparities` → `apply
 ### Parameters: sim vs car
 | Parameter | Sim (`ftg_sim.yaml`) | Car (`ftg_car.yaml`) | Why |
 |---|---|---|---|
-| drive_topic | `/drive` | `/drive_shadow` | car: shadow first; `/drive_auto` only behind drive_gate (S0.3); never `/drive` |
-| max_steer | 0.4189 rad (sim limit) | 0.10 rad until S0.4 | 0.10 cannot lap the sim track; car value from the turning-circle test (decision 003) |
+| drive_topic | `/drive` | `/drive_shadow` | car: shadow only; live on the car = team `reactive_driver mode:=ftg` calling `ftg_desired` (Phase 2c); never `/drive` |
+| max_steer | 0.4189 rad (sim limit) | 0.315 rad (decision 004) | smaller measured lock; the team driver applies its own per-side caps 0.349 / 0.315 |
 | v_min / v_max | 0.5 / 1.0 m/s | 0.4 / 0.8 m/s | first car runs slower; raise after a full pass |
 | stop_dist | 0.4 m | 0.5 m | more margin for real braking |
 | car_radius | 0.25 m | 0.25 m | half-width 0.155 + margin |
 | no_return_free | `true` (inf = free, decision 001) | `false` (inf = blocked, decision 006) | LakiBeam returns nothing on ~18 % of front beams even near walls |
+| fill_unknown_max | 0 (off) | 6 beams (PROPOSED, tune on bags P9) | Gym LiDAR has no dropouts; LakiBeam does (review W1, decision 008) |
+| steer_mode | `angle` | `pursuit` | keeps sim runs R1–R4b unchanged; car needs the wheel angle (review W5, decision 008) |
+| lidar_x / wheelbase | 0.0 / 0.33 m | 0.215 / 0.26 m | pursuit only; car values from the team's `physical_path_guard.py` |
+| pursuit_max_dist | 1.2 m | 1.2 m | as the team's gap mode (1.5 × lookahead 0.8) |
 | others | same | same | fov 180°, max_range 10, smooth 5, min_free 1.0, centre aim, path_half_width 0.20, disparity 0.3 / 0.25 m |
 
 Car assumptions to check (S0.2, S0.4): scan topic `/scan`; LiDAR mounted facing forward (yaw 0); steering limit still 0.10 rad.
@@ -90,6 +109,11 @@ Car assumptions to check (S0.2, S0.4): scan topic `/scan`; LiDAR mounted facing 
 | 3 Dec | workspace | decision 006 (no-return rule + smoothing) | `157 passed`; dropout scene: old rule −0.315 rad into the unseen wall, new rule straight; offline laps unchanged at 0.4189 (4/4, 40.0–40.1 s); car settings 0.315 rad / 0.3 m/s: 4/4 no crash, no stall (0.69 laps when the 80 s harness limit ends the run) |
 | 2 Dec | Gym sim run 4, 3 boxes | same | ✔ 20.48 laps of 40.7 s, 0 contacts, closest 0.24 m, steering up to −0.397 rad; watchdog + Ctrl-C stop worked — `results/ftg-sim-run4-boxes.md` |
 
+| 6 Dec | workspace (cloud, clean clone of `86b2c4b`) | F1b, F5b, `_plan`, `ftg_desired`, YAMLs | `256 passed, 15 subtests passed` (232 old + 24 new); offline laps at 0.4189 unchanged: 4/4, 40.0–40.1 s before and after; inside the team `reactive_driver` (`28d1db1`) with the car YAML: 1.1 m corridor with 0 / 1 / 3 silent beams → steer 0.000, GUARD_PASS; oval R 1.2 both ways at 0.3 / 0.7 / 1.0 m/s, steering 0.15 s late → full lap, no stop, max offset 0.167–0.175 m (team wall mode 0.053–0.060 m) |
+| 6 Dec | Ahmad's laptop | same | pending: paste `pytest` output |
+
 ## Known limits (so far)
 - A car radius set too small lets the car aim at gaps it cannot pass. On the car, the radius must include a safety margin (car width 0.31 m means 0.155 m half-width, plus margin).
+- FTG aims at the middle of the widest gap, so in bends it runs ~0.17 m off the lane centre (team wall following ~0.06 m, 6 Dec contract check). Fine as the fallback; the bag replay (P9) compares them on real scans.
+- Long dropouts (more than `fill_unknown_max` beams, e.g. the corridor with 23 % valid front beams) stay blocked and can still close the gap; decide after P9 (P3b).
 - Many dropouts (NaN, and inf on the car) shrink gaps, because they count as blocked. In a wide hall, far walls out of LakiBeam range may close every gap, so the car stops. Check on real bags `174200` and `171417` (D1).

@@ -1,7 +1,9 @@
+# NOT USED ON THE CAR (decision 005, 3 Dec): the team's physical_drive_mux is the only /drive
+# publisher; this file is kept only as the record of the sim stand-in. Do not launch it on the car.
 # drive_gate parameters for the REAL CAR (S0.3). Team to confirm before first use:
 #   auto_button   which joystick button is "autonomy" (4 assumed; must not be joy_teleop's 5)
 #   max_steer     0.315 rad = right full lock (smaller side), measured 2 Dec; decision 004
-#   VESC firmware timeout must be set (e.g. 500 ms) as the last line of defence if THIS node dies
+#   VESC firmware timeout: the team set and verified 250 ms (22 Nov)
 drive_gate:
   ros__parameters:
     joy_topic: /joy

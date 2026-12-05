@@ -1,7 +1,9 @@
 # Follow-the-Gap parameters for the REAL CAR.
 # SAFETY: drive_topic is /drive_shadow (nothing listens: shadow mode, motor never moves).
-# Change it to /drive_auto ONLY after drive_gate (SPRINT S0.3) exists and the pre-run
-# safety table passes. NEVER set it to /drive.
+# NEVER set it to /drive. Live driving on the car is NOT through this node: our FTG runs
+# inside the team's reactive_driver as mode:=ftg (ftg_core.ftg_desired, SPRINT Phase 2c,
+# decision 005), which owns speed, AUTO gating and the swept-path check. The values below
+# are the ones that PR copies; v_min / v_max / stop_dist / slow_dist matter only here (shadow).
 # To check on the car before use (SPRINT S0.2 / S0.4):
 #   scan_topic and the laser mounting (yaw 0 assumed: beam 0 rad = straight ahead)
 #   max_steer   0.315 rad = the smaller (right) lock measured 2 Dec (left 0.354, right 0.315), decision 004
@@ -27,3 +29,8 @@ ftg:
     disparity_threshold: 0.3     # m, range jump that marks a corner edge (0 = off)
     disparity_half_width: 0.25   # m, how far each edge is extended
     no_return_free: false              # inf = unknown = blocked, as the team's mux (decision 006)
+    fill_unknown_max: 6          # beams (1.5 deg): short no-echo runs take the nearer neighbour (review W1, PROPOSED, tune on bags P9)
+    steer_mode: pursuit          # rear-axle pure pursuit to the aim point (review W5)
+    lidar_x: 0.215               # m, laser ahead of the rear axle (team physical_path_guard.LIDAR_X_M)
+    wheelbase: 0.26              # m (team vehicle_params / physical_path_guard.WHEELBASE_M)
+    pursuit_max_dist: 1.2        # m, as the team's gap mode (1.5 x lookahead 0.8)

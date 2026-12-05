@@ -4,6 +4,8 @@
 Index convention: index 0 is the rightmost beam kept (LaserScan angle_min side);
 angle of kept beam i = angle_min + (i0 + i) * inc, where i0 comes from preprocess().
 """
+import math
+
 import numpy as np
 
 
@@ -144,6 +146,51 @@ def steer_from_index(i, angle_min, inc, max_steer):
     return float(np.clip(angle, -max_steer, max_steer))
 
 
+def fill_short_unknown(r, max_run):
+    """F1b (P3, review W1): runs of at most `max_run` blocked/unknown beams (0) that have a
+    valid beam on BOTH sides take the NEARER of the two neighbour ranges. Longer runs and
+    runs touching the array edge stay 0 (blocked). max_run <= 0: off. Returns a new array.
+
+    Why: on the car one silent beam straight ahead (no echo, decision 006 makes it 0) cut
+    the forward gap in two and the car steered to full lock. Taking the nearer neighbour
+    can only shrink free space, never invent it (decision 001 option 4 stays rejected).
+    """
+    r = np.asarray(r, dtype=float)
+    out = r.copy()
+    if int(max_run) <= 0 or r.size < 3:
+        return out
+    z = np.concatenate(([0], (r <= 0).astype(np.int8), [0]))
+    starts = np.flatnonzero(np.diff(z) == 1)
+    ends = np.flatnonzero(np.diff(z) == -1)        # exclusive
+    for s, e in zip(starts, ends):                 # loops over runs, not beams
+        if s == 0 or e == r.size or e - s > int(max_run):
+            continue
+        out[s:e] = min(r[s - 1], r[e])
+    return out
+
+
+def steer_to_target(angle, dist, p):
+    """F5b (P2, review W5): steering angle (rad, + = left) towards the aim beam.
+
+    steer_mode "angle":   the beam angle itself (sim behaviour since 1 Dec).
+    steer_mode "pursuit": rear-axle pure pursuit to the aim point. The point is
+                          d = min(dist, pursuit_max_dist) along the beam, laser at
+                          lidar_x ahead of the rear axle; delta = atan(2 L y / (x^2 + y^2)).
+    Clamped to +/- max_steer.
+    """
+    if p.steer_mode == "angle":
+        st = float(angle)
+    elif p.steer_mode == "pursuit":
+        d = min(float(dist), p.pursuit_max_dist)
+        x = p.lidar_x + d * math.cos(angle)
+        y = d * math.sin(angle)
+        d2 = x * x + y * y
+        st = math.atan(2.0 * p.wheelbase * y / d2) if d2 > 1e-9 else 0.0
+    else:
+        raise ValueError(f"unknown steer_mode {p.steer_mode!r}")
+    return float(np.clip(st, -p.max_steer, p.max_steer))
+
+
 def speed_rule(steer, closest, v_min, v_max, stop_dist, slow_dist, max_steer):
     """F6: forward speed (m/s) from the steering angle and the closest obstacle.
 
@@ -191,6 +238,11 @@ class FtgParams:
     disparity_threshold: float = 0.3  # m, range jump that marks a corner edge (0 = off)
     disparity_half_width: float = 0.25  # m, how far an edge is extended (half-width + margin)
     no_return_free: bool = True  # inf beam = free (sim) or blocked (car, decision 006)
+    fill_unknown_max: int = 0    # beams, short unknown runs filled with the nearer neighbour (0 = off, sim)
+    steer_mode: str = "angle"    # "angle" (sim) or "pursuit" (car, review W5)
+    lidar_x: float = 0.0         # m, laser ahead of the rear axle (pursuit only; car 0.215)
+    wheelbase: float = 0.33      # m, pursuit only (car 0.26)
+    pursuit_max_dist: float = 1.2  # m, pursuit target at most this far (team gap mode: 1.5 x 0.8)
 
 
 @dataclass
@@ -202,6 +254,29 @@ class FtgResult:
     closest: float      # m, forward distance to the nearest point inside the car's path, 0 if blocked/unknown
 
 
+def _plan(ranges, angle_min, inc, p):
+    """F1 ... F4 shared by ftg_step (sim node) and ftg_desired (team driver).
+    -> (r, i0, closest, gap, aim) with gap/aim in KEPT-beam indices, or None when no
+    usable beam. gap/aim are None when there is no free gap."""
+    r, i0 = preprocess(ranges, angle_min, inc, p.fov_deg, p.max_range, p.smooth_n,
+                       p.no_return_free)
+    if r.size == 0:
+        return None
+    r = fill_short_unknown(r, p.fill_unknown_max)
+    if not (r > 0).any():
+        return None
+    ang = angle_min + (i0 + np.arange(r.size)) * inc
+    x, y = r * np.cos(ang), r * np.sin(ang)
+    in_path = (r > 0) & (x > 0) & (np.abs(y) <= p.path_half_width)
+    closest = float(x[in_path].min()) if in_path.any() else p.max_range
+    if p.disparity_threshold > 0:
+        r = extend_disparities(r, inc, p.disparity_half_width, p.disparity_threshold)
+    gap = max_gap(apply_bubble(r, inc, p.car_radius), p.min_free)
+    if gap is None:
+        return r, i0, closest, None, None
+    return r, i0, closest, gap, aim_index(r, gap[0], gap[1], p.aim_mode, p.aim_tol)
+
+
 def ftg_step(ranges, angle_min, inc, p):
     """One scan -> one command: F1 ... F6 in order. No ROS.
 
@@ -210,23 +285,38 @@ def ftg_step(ranges, angle_min, inc, p):
     the wall at the side of a corner, do not stop the car (decision 003).
     No usable beam or no free gap -> speed 0, steer 0.
     """
-    r, i0 = preprocess(ranges, angle_min, inc, p.fov_deg, p.max_range, p.smooth_n,
-                       p.no_return_free)
-    if r.size == 0:
+    pl = _plan(ranges, angle_min, inc, p)
+    if pl is None:
         return FtgResult(0.0, 0.0, -1, (), 0.0)
-    ang = angle_min + (i0 + np.arange(r.size)) * inc
-    x, y = r * np.cos(ang), r * np.sin(ang)
-    in_path = (r > 0) & (x > 0) & (np.abs(y) <= p.path_half_width)
-    if not (r > 0).any():
-        return FtgResult(0.0, 0.0, -1, (), 0.0)
-    closest = float(x[in_path].min()) if in_path.any() else p.max_range
-    if p.disparity_threshold > 0:
-        r = extend_disparities(r, inc, p.disparity_half_width, p.disparity_threshold)
-    gap = max_gap(apply_bubble(r, inc, p.car_radius), p.min_free)
+    r, i0, closest, gap, a = pl
     if gap is None:
         return FtgResult(0.0, 0.0, -1, (), closest)
     s, e = gap
-    a = aim_index(r, s, e, p.aim_mode, p.aim_tol)
-    steer = steer_from_index(i0 + a, angle_min, inc, p.max_steer)
+    if p.steer_mode == "angle":          # exactly the 1 Dec path (sim runs R1-R4b)
+        steer = steer_from_index(i0 + a, angle_min, inc, p.max_steer)
+    else:
+        steer = steer_to_target(angle_min + (i0 + a) * inc, r[a], p)
     speed = speed_rule(steer, closest, p.v_min, p.v_max, p.stop_dist, p.slow_dist, p.max_steer)
     return FtgResult(steer, speed, i0 + a, (i0 + s, i0 + e), closest)
+
+
+def ftg_desired(angles, ranges, p):
+    """P1: the contract of the team's reactive_driver gap_desired(a, r, p) (mode:=ftg).
+
+    angles: evenly spaced beam angles (rad); ranges: same length, invalid = inf / NaN / <= 0
+    (team scan_arrays). Returns (steer rad, info) or (None, {"reason": "NO_GAP"}).
+    No speed: on the car the team driver sets it (speed_mps = mux cap, ramp, AUTO gating),
+    and its swept-path check picks the final steering.
+    """
+    a = np.asarray(angles, dtype=float)
+    if a.size < 2:
+        return None, dict(reason="NO_GAP")
+    inc = float(a[1] - a[0])
+    pl = _plan(ranges, float(a[0]), inc, p)
+    if pl is None or pl[3] is None:
+        return None, dict(reason="NO_GAP")
+    r, i0, closest, (s, e), k = pl
+    st = steer_to_target(a[i0 + k], r[k], p)
+    return st, dict(reason="FTG", aim_deg=round(math.degrees(a[i0 + k]), 1),
+                    gap_deg=[round(math.degrees(a[i0 + s]), 1), round(math.degrees(a[i0 + e]), 1)],
+                    closest_m=round(closest, 3))
