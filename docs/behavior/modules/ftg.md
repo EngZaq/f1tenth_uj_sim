@@ -67,6 +67,13 @@ Pipeline per scan (`ftg_step`): `preprocess` → `extend_disparities` → `apply
 - `ftg_desired` is the contract of the team's `reactive_driver` `gap_desired(a, r, p)`: beam angles + ranges (invalid = inf), returns the steering and `info` (`reason`, `aim_deg`, `gap_deg`, `closest_m`) or `(None, {"reason": "NO_GAP"})`. No speed: on the car the team driver owns speed, AUTO gating, ramp and the swept-path check (SPRINT Phase 2c).
 - Tests (6 Dec, workspace): same steer as `ftg_step` (car and sim params), no gap → None, all unknown → None, box ahead → steers away, empty / one-beam input → None; review lane table 1.1 / 2.2 / 2.6 m × 0–4 silent beams → |steer| < 0.05 rad and moving (was −0.292 / +0.315); 20-beam dropout ahead stays blocked.
 
+## On the car (P5, 7 Dec): `reactive_driver.py mode:=ftg`
+- The team driver (`EngZaq/f1tenth_uj` `tools/real_car_tests/reactive_driver.py`) gets a third mode `ftg`; `decide()` calls `ftg_core.ftg_desired(a, r, ftg_params(p))` from a **byte-identical vendored copy** of `tools/behavior/ftg_core.py` (`FTG_CORE_SOURCE` names the sim commit). Everything after the desired steering is the team's code: rate limit, swept-path selection, per-side clamps, AUTO gating, 0.5 m/s² ramp, latch, status. `NO_GAP` latches like gap mode. Default `mode` stays `wall`.
+- Driver parameters `ftg_*` (car values): fov 180°, max range 10 m, smooth 5, fill 6 beams, car radius 0.25 m, min free 1.0 m, disparity 0.3 / 0.25 m, pursuit max 1.2 m; fixed: unknown = blocked, centre aim, pursuit with the guard's `LIDAR_X_M` / `WHEELBASE_M`, `max_steer` = larger side (the driver clamps per side).
+- Why a mode, not our own node: the supervisor already arms this driver; gating, ramp, guard pre-check and status come for free (decision 008).
+- Patch `sprint/patches/2026-12-07-car-reactive-driver-ftg-mode.patch` on `moatasem/real-car-tests` @ `61bdfa1` (branch `ahmad/ftg-mode`), for Moatasem / Zaid.
+- **Contract test (P7b)** `tests/behavior/test_car_contract.py` with `F1TENTH_CAR_REPO=<car clone>`: vendored copy byte-identical; driver names its source and accepts `ftg`; 1.1 m corridor with 0 / 1 / 3 silent beams → |steer| < 0.03, `GUARD_PASS`, no stop; wall 0.9 m ahead latches; no speed outside AUTO. Skipped (not failed) without the variable or on a car branch without mode ftg.
+
 ## Node (N1): `tools/behavior/ftg_node.py`
 ```
 /scan (LaserScan) ──► ftg ──► drive_topic (AckermannDriveStamped)   sim /drive · car /drive_shadow → later /drive_auto
@@ -110,7 +117,10 @@ Car assumptions to check (S0.2, S0.4): scan topic `/scan`; LiDAR mounted facing 
 | 2 Dec | Gym sim run 4, 3 boxes | same | ✔ 20.48 laps of 40.7 s, 0 contacts, closest 0.24 m, steering up to −0.397 rad; watchdog + Ctrl-C stop worked — `results/ftg-sim-run4-boxes.md` |
 
 | 6 Dec | workspace (cloud, clean clone of `86b2c4b`) | F1b, F5b, `_plan`, `ftg_desired`, YAMLs | `256 passed, 15 subtests passed` (232 old + 24 new); offline laps at 0.4189 unchanged: 4/4, 40.0–40.1 s before and after; inside the team `reactive_driver` (`28d1db1`) with the car YAML: 1.1 m corridor with 0 / 1 / 3 silent beams → steer 0.000, GUARD_PASS; oval R 1.2 both ways at 0.3 / 0.7 / 1.0 m/s, steering 0.15 s late → full lap, no stop, max offset 0.167–0.175 m (team wall mode 0.053–0.060 m) |
-| 6 Dec | Ahmad's laptop | same | pending: paste `pytest` output |
+| 6 Dec | Ahmad's laptop | same | `256 passed in 0.98s`; groups Fill 7 · Pursuit 5 · Lane/Desired 9 · CarYaml 3; offline laps 4/4, 40.0 / 40.0 / 40.1 / 40.1 s; Gym with 3 boxes ~175 s (~4 laps), never stopped (speed 0.61–0.97 m/s), closest ahead in path 0.85 m, callback ≤ 2.03 ms, Ctrl-C stop ✔; commit `b7a5792` pushed |
+
+| 7 Dec | workspace (cloud), car branch `ahmad/ftg-mode` @ `61bdfa1` | P5 mode ftg, P7b | team `reactive_driver.py --self-test` PASS, old rows identical; ftg rows: straight 0 / 1 / 3 silent beams +0.000, corner R 1.2 entry ±0.160, wall 0.9 m ahead DEAD_END latched, laps both ways at 0.3 / 0.5 / 0.7 / 1.0 m/s with steering 0.15 s late max offset 0.167–0.175 m; `auto_supervisor` and `driver_replay_grid` self-tests PASS; our suite `262 passed, 18 subtests` with `F1TENTH_CAR_REPO`, `256 passed, 6 skipped` without; contract test fails when the copy changes by one byte, skips on `61bdfa1` |
+| 7 Dec | Ahmad's laptop | same | pending |
 
 ## Known limits (so far)
 - A car radius set too small lets the car aim at gaps it cannot pass. On the car, the radius must include a safety margin (car width 0.31 m means 0.155 m half-width, plus margin).
