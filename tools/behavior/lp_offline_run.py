@@ -9,6 +9,7 @@ Contact = car centre closer than half-width + box half-diagonal to a box centre.
 
   python3 tools/behavior/lp_offline_run.py                    # sim limits
   python3 tools/behavior/lp_offline_run.py '{"max_steer": 0.315, "v_max": 0.3}'
+  python3 tools/behavior/lp_offline_run.py '{"route_file": "reference/generated/sim_race_path.csv"}'   # team format (S5)
 """
 import json
 import math
@@ -32,8 +33,9 @@ BOXES = ((8.0, 0.35, 0.25), (17.0, -0.35, 0.25), (26.0, 0.30, 0.25))
 
 def run(max_steer=0.4189, wheelbase=0.33, v_max=1.0, v_avoid=0.6, lookahead=0.8,
         laps=1.0, dt=0.05, boxes=BOXES, start_s=0.0, half_width=0.155,
-        detector=False, drop=0.3, fov_deg=60.0, memory=2.0, seed=0, stitch=True, bias=0.0):
-    route, center = load_path(ROUTE), load_path(CENTER)
+        detector=False, drop=0.3, fov_deg=60.0, memory=2.0, seed=0, stitch=True, bias=0.0, route_file=None):
+    route = load_path(Path(route_file).expanduser() if route_file else ROUTE)   # route_file: e.g. a race_path.py CSV (S5)
+    center = load_path(CENTER)
     bx, by = sd_to_xy(center, np.array([b[0] for b in boxes]), np.array([b[1] for b in boxes]))
     side = np.array([b[2] for b in boxes])
     bs, bd = xy_to_sd(route, bx, by)

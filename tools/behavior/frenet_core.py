@@ -65,6 +65,8 @@ def load_path(csv_file, speed_csv=None):
 
     Team route format (';', '#' comments): s;x;y;psi;kappa;vx;ax  -> speed = vx.
     Centerline format (',' with header x_m,y_m,...)                -> speed = nan.
+    Team race path (car, race_path.py, header x,y,yaw,s,curvature)   -> speed = nan, always
+        closed (the first point is not repeated), F7c 9 Dec.
     speed_csv (optional): team speed profile with column planned_speed_mps, one row
     per path point; replaces the speed. Closed if the last point is within two
     spacings of the first.
@@ -74,19 +76,29 @@ def load_path(csv_file, speed_csv=None):
         raise FileNotFoundError(str(f))
     text = f.read_text()
     first = next(line for line in text.splitlines() if line.strip() and not line.startswith('#'))
+    closed = None
     if ';' in first:
         a = np.loadtxt(f, delimiter=';', comments='#', ndmin=2)
         x, y, speed = a[:, 1], a[:, 2], a[:, 5]
     else:
         a = np.genfromtxt(f, delimiter=',', names=True)
-        x, y = a['x_m'], a['y_m']
+        cols = a.dtype.names or ()
+        if 'x_m' in cols:
+            x, y = a['x_m'], a['y_m']
+        elif {'x', 'y', 'yaw', 's', 'curvature'} <= set(cols):          # team race_path.py (F7c)
+            x, y = np.atleast_1d(a['x']), np.atleast_1d(a['y'])
+            if not (np.isfinite(x).all() and np.isfinite(y).all()):
+                raise ValueError(f"{f.name}: non-finite x / y in a race_path file")
+            closed = True
+        else:
+            raise ValueError(f"{f.name}: unknown path format, columns {cols}")
         speed = np.full(x.size, np.nan)
     if speed_csv is not None:
         sp = np.genfromtxt(_P(speed_csv).expanduser(), delimiter=',', names=True)['planned_speed_mps']
         if sp.size != x.size:
             raise ValueError(f"speed profile has {sp.size} rows, path has {x.size} points")
         speed = sp
-    return _build(x, y, speed)
+    return _build(x, y, speed, closed)
 
 
 def _frame(path, s):

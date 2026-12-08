@@ -25,6 +25,16 @@ Helpers for the node: `transform_2d` (child-frame point → parent frame from a 
 
 Evidence: laptop `python3 -m pytest -q tests/behavior` → 102 passed (2 Dec, commit `79bf54e`); workspace with helpers → 105 passed.
 
+### F7c `load_path` reads the team's race path (added 9 Dec, S5)
+- A CSV with header `x,y,yaw,s,curvature` (team `race_path.py`, `EngZaq/f1tenth_uj` `tools/real_car_tests/`) loads as a **closed** path (the first point is not repeated, so closure is not guessed from the end gap), speed = none (the planner then uses its `v_max`). Missing columns or non-finite x / y → `ValueError`. Old formats unchanged.
+- **Why:** on the car the global path is the team's file (`final/path/path_20261205.csv`, 23.0 m, 5 cm spacing, clean-map frame). Reading it directly keeps one path for the team's pure pursuit and our planner; we do not build our own route tool.
+- Tests (9 Dec, workspace, `tests/behavior/test_frenet_team_path.py`): stadium written exactly like the team's writer → closed, length within 1 cm, heading vs the team `yaw` < 0.03 rad, Frenet round trip < 1 cm; closed even with a 1.5 m end gap; missing column / NaN rejected; old formats still load. With `F1TENTH_CAR_REPO`: the team's real `build_path` on our sim lap → team header, loads closed, length within 3 % of the lap, every lap point within 0.35 m of the path.
+
+### N2c `tools/behavior/make_team_format_path.py` (added 9 Dec, S5)
+- Imports the team's `build_path` (smoothing spline, push away from walls, curvature check) from the car-repo clone, gives it our sim lap + the sim map (PNG, read here with the team's thresholds because the team `GridMap` reads PGM only) and writes `reference/generated/sim_race_path.csv` exactly like the team's writer. Nothing in the car repo is changed.
+- Result on `uj_technical_loop_v1` (car repo `742792c`, wheelbase 0.33): 699 points, 34.936 m, feasible, κ max 0.704 left / 0.586 right (limits 0.937 / 0.839), clearance min 0.483 m, max 0.112 m off the lap.
+- Offline planner loop (`lp_offline_run.py`, new `route_file` option, 3 boxes, 4 starts): hand route 4/4 laps, 0 contacts, min clearance 0.065–0.067 m; **team-format path 4/4 laps, 0 contacts, min clearance 0.151–0.160 m**, steering ≤ 0.206 rad; same path at car limits (0.315 rad, wheelbase 0.26, 0.7 / 0.5 m/s): 4/4, 0 contacts, min clearance 0.150–0.155 m.
+
 ## Node (N2): `tools/behavior/global_path_node.py`
 ```
 route CSV ──► global_path ──► /global_path (nav_msgs/Path, map, latched; pose.z = speed)

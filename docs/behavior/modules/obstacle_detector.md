@@ -27,7 +27,7 @@ Pipeline per scan (`detect`): clean → polar to x/y → segment (split where ne
 | 16 Nov | Ahmad's laptop | node on the Gym | box seen |
 | 18 Nov | workspace | offline on the team track | 0.1 % false (1/1059 scans), 97 % of boxes found 0.5–3 m ahead, ~0.4 ms per scan |
 | 9 Dec | workspace (cloud) | P6 car rule | `tests/behavior`: 271 passed, 7 skipped; `tools/behavior/test_obstacle_detector.py`: 15 passed |
-| 9 Dec | Ahmad's laptop | same | pending |
+| 8 Dec | Ahmad's laptop | same | `tests/behavior` 271 passed, 7 skipped; `tools/behavior/test_obstacle_detector.py` 15 passed; pushed `dcabb95` |
 
 ## Known limits
 - Box within ~10 cm of a wall can merge with it; single-scan misses at box edges (tracking / 2 s memory in the planner smooth these).
