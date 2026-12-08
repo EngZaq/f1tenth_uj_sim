@@ -29,3 +29,4 @@ ftg:
     lidar_x: 0.0                 # m, only used by steer_mode pursuit
     wheelbase: 0.33              # m, Gym car; only used by steer_mode pursuit
     pursuit_max_dist: 1.2        # m, only used by steer_mode pursuit
+    unknown_ahead_slow: false     # off in the sim (unchanged)

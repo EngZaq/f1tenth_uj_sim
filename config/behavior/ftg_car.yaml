@@ -34,3 +34,4 @@ ftg:
     lidar_x: 0.215               # m, laser ahead of the rear axle (team physical_path_guard.LIDAR_X_M)
     wheelbase: 0.26              # m (team vehicle_params / physical_path_guard.WHEELBASE_M)
     pursuit_max_dist: 1.2        # m, as the team's gap mode (1.5 x lookahead 0.8)
+    unknown_ahead_slow: true      # unknown beams in the path cone -> v_min (review W2); shadow node only, the team driver owns speed

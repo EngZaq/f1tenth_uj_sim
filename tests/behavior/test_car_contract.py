@@ -64,6 +64,16 @@ class VendoredCopyTest(unittest.TestCase):
         self.assertIn("FTG_CORE_SOURCE", text)
         self.assertIn("'ftg'", text)
 
+    def test_source_line_matches_our_file(self):
+        """FTG_CORE_SOURCE carries the sha256 (first 12 hex) of the copied file, so anyone can check it."""
+        import hashlib
+        import re
+        m = re.search(r"FTG_CORE_SOURCE = '.*sha256 ([0-9a-f]{12})'", CAR_DRIVER.read_text())
+        if m is None:
+            self.skipTest("older car patch without a sha256 in FTG_CORE_SOURCE")
+        self.assertEqual(m.group(1), hashlib.sha256(OURS.read_bytes()).hexdigest()[:12],
+                         "update FTG_CORE_SOURCE in reactive_driver.py after copying ftg_core.py")
+
 
 @unittest.skipIf(SKIP is not None, SKIP or "")
 class TeamDriverFtgTest(unittest.TestCase):

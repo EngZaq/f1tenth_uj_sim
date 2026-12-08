@@ -217,3 +217,53 @@ class CarYamlTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UnknownAheadTest(unittest.TestCase):
+    """P4 (review W2): silent beams straight ahead must not count as a clear road.
+    Car: unknown_ahead_slow true -> speed capped at v_min while unknown beams remain (after the short-run fill)
+    inside the cone the car's path covers at the stop distance. Sim: off (unchanged)."""
+
+    def test_long_dropout_ahead_slows_to_v_min(self):
+        p = car_params(unknown_ahead_slow=True)
+        r = lane(2.2)
+        r[(ANG > math.radians(-2.5)) & (ANG < math.radians(2.5))] = np.inf      # 20 silent beams
+        out = F.ftg_step(r, ANGLE_MIN, INC, p)
+        self.assertGreater(out.speed, 0.0)
+        self.assertLessEqual(out.speed, p.v_min + 1e-9)
+
+    def test_clear_lane_keeps_speed(self):
+        p = car_params(unknown_ahead_slow=True)
+        self.assertGreater(F.ftg_step(lane(2.2), ANGLE_MIN, INC, p).speed, p.v_min + 0.1)
+
+    def test_short_dropout_is_filled_not_slowed(self):
+        p = car_params(unknown_ahead_slow=True)
+        out = F.ftg_step(silent(lane(2.2), 3), ANGLE_MIN, INC, p)
+        self.assertGreater(out.speed, p.v_min + 0.1)
+
+    def test_unknown_outside_the_cone_keeps_speed(self):
+        p = car_params(unknown_ahead_slow=True)
+        r = lane(2.2)
+        r[(ANG > math.radians(40)) & (ANG < math.radians(50))] = np.inf
+        self.assertGreater(F.ftg_step(r, ANGLE_MIN, INC, p).speed, p.v_min + 0.1)
+
+    def test_off_by_default_sim_unchanged(self):
+        r = lane(2.2)
+        r[(ANG > math.radians(-2.5)) & (ANG < math.radians(2.5))] = np.inf
+        p_off = car_params()
+        self.assertFalse(p_off.unknown_ahead_slow)
+        self.assertGreater(F.ftg_step(r, ANGLE_MIN, INC, p_off).speed, p_off.v_min + 0.05)   # 0.495: turn cap only
+
+    def test_ftg_desired_ignores_it(self):
+        r = lane(2.2)
+        r[(ANG > math.radians(-2.5)) & (ANG < math.radians(2.5))] = np.inf
+        a = F.ftg_desired(ANG, r, car_params(unknown_ahead_slow=True))[0]
+        b = F.ftg_desired(ANG, r, car_params())[0]
+        self.assertEqual(a, b)
+
+    def test_yaml_values(self):
+        import yaml
+        car = yaml.safe_load((ROOT / "config/behavior/ftg_car.yaml").read_text())["ftg"]["ros__parameters"]
+        sim = yaml.safe_load((ROOT / "config/behavior/ftg_sim.yaml").read_text())["ftg"]["ros__parameters"]
+        self.assertIs(car["unknown_ahead_slow"], True)
+        self.assertIs(sim["unknown_ahead_slow"], False)

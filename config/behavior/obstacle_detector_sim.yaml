@@ -15,3 +15,4 @@ obstacle_detector:
     occlusion_margin: 0.15     # m, depth step needed on both sides of an obstacle
     neighbour_search: 5        # beams
     max_abs_bearing_deg: 100.0 # only obstacles in front
+    no_return_is_open: true    # Gym: no return = open space (unchanged)

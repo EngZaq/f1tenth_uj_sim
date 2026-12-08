@@ -20,6 +20,8 @@ Pipeline (all NumPy, one scan at a time):
                  occlusion_margin on BOTH sides, and on at least one side it
                  is FARTHER (the box hides what is behind it). The other side
                  may be closer: then something in front hides part of the box.
+               Neighbours with no return at all count as open space in the sim
+               and as "cannot tell" on the car (no_return_is_open, P6).
                A short piece of wall always has wall continuing next to it at
                a similar range, so it fails this test. A piece of far wall seen
                through a gap has CLOSER things on both sides, so it fails too.
@@ -47,6 +49,7 @@ class DetectorParams:
     occlusion_margin: float = 0.15  # m, depth step needed on each side
     neighbour_search: int = 5       # beams to look past an invalid beam
     max_abs_bearing_deg: float = 100.0  # only report obstacles this far off straight ahead
+    no_return_is_open: bool = True  # neighbours that return nothing = open space (sim) or "cannot tell" (car, P6)
 
 
 @dataclass
@@ -96,11 +99,13 @@ def segment(points, ranges, valid, angle_increment, d0, k):
     return clusters
 
 
-def _neighbour_range(ranges, valid, beam, step, search):
+def _neighbour_range(ranges, valid, beam, step, search, no_return_is_open=True):
     """Range of the first valid beam beside a cluster, walking away by `step`.
 
-    Returns +inf when the neighbours see nothing (open space), or None when the
-    edge of the field of view is reached (unknown: we cannot see behind it).
+    Returns None when the edge of the field of view is reached (unknown: we cannot
+    see behind it). When only beams without a return lie nearby it returns +inf
+    (open space) if no_return_is_open, else None (cannot tell: the LakiBeam is
+    silent on many beams that DO hit a wall, review W6 / decision 009).
     """
     i = beam + step
     for _ in range(search):
@@ -109,7 +114,7 @@ def _neighbour_range(ranges, valid, beam, step, search):
         if valid[i]:
             return ranges[i]
         i += step          # invalid beam (too far / no return): keep looking
-    return np.inf          # only invalid beams nearby: nothing close behind
+    return np.inf if no_return_is_open else None
 
 
 def classify(points, ranges, valid, clusters, p, sensor_valid=None):
@@ -130,10 +135,10 @@ def classify(points, ranges, valid, clusters, p, sensor_valid=None):
         size = float(np.hypot(*(points[last] - points[first])))
         if size < p.min_size or size > p.max_size:
             continue
-        left = _neighbour_range(ranges, sensor_valid, last, +1, p.neighbour_search)
-        right = _neighbour_range(ranges, sensor_valid, first, -1, p.neighbour_search)
+        left = _neighbour_range(ranges, sensor_valid, last, +1, p.neighbour_search, p.no_return_is_open)
+        right = _neighbour_range(ranges, sensor_valid, first, -1, p.neighbour_search, p.no_return_is_open)
         if left is None or right is None:
-            continue                       # at the edge of the field of view
+            continue                       # edge of the field of view, or (car) only silent beams beside it
         # Depth step on each side, + = neighbour farther, - = neighbour closer.
         step_l = left - ranges[last]
         step_r = right - ranges[first]

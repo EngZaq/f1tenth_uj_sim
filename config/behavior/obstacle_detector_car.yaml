@@ -17,3 +17,4 @@ obstacle_detector:
     occlusion_margin: 0.15
     neighbour_search: 5
     max_abs_bearing_deg: 100.0
+    no_return_is_open: false   # LakiBeam silent beams = cannot tell (review W6, decision 009)

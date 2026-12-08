@@ -67,6 +67,12 @@ Pipeline per scan (`ftg_step`): `preprocess` → `extend_disparities` → `apply
 - `ftg_desired` is the contract of the team's `reactive_driver` `gap_desired(a, r, p)`: beam angles + ranges (invalid = inf), returns the steering and `info` (`reason`, `aim_deg`, `gap_deg`, `closest_m`) or `(None, {"reason": "NO_GAP"})`. No speed: on the car the team driver owns speed, AUTO gating, ramp and the swept-path check (SPRINT Phase 2c).
 - Tests (6 Dec, workspace): same steer as `ftg_step` (car and sim params), no gap → None, all unknown → None, box ahead → steers away, empty / one-beam input → None; review lane table 1.1 / 2.2 / 2.6 m × 0–4 silent beams → |steer| < 0.05 rad and moving (was −0.292 / +0.315); 20-beam dropout ahead stays blocked.
 
+### P4 `unknown_ahead_slow` in `_plan` / `ftg_step` (added 9 Dec, review W2)
+- `_plan` also returns `unknown_ahead`: a beam with no usable range (after the short-run fill) inside the cone the car's path covers at the stop distance, |angle| ≤ atan(`path_half_width` / `stop_dist`) (car 21.8°, sim 26.6°). With `unknown_ahead_slow: true` (car) `ftg_step` caps the speed at `v_min`; sim `false` (unchanged).
+- **Why:** with no-return = blocked (decision 006) silent beams drop out of the in-path distance, so a run of them straight ahead read as "10 m clear" and allowed `v_max` (review W2). Crawling is the safe answer when the path cannot be seen; stopping would stall the car in the corridor (front ±20° only 23 % valid).
+- Only the sim / shadow node uses it: on the car the team driver owns speed (`ftg_desired` has no speed; its steering is unchanged by this flag — tested).
+- Tests (9 Dec, workspace): 20 silent beams ahead → speed = v_min; clear lane keeps speed; 3 silent beams (filled) not slowed; silence at 40–50° not slowed; flag off → unchanged; `ftg_desired` identical with the flag on or off; YAML car true / sim false.
+
 ## On the car (P5, 7 Dec): `reactive_driver.py mode:=ftg`
 - The team driver (`EngZaq/f1tenth_uj` `tools/real_car_tests/reactive_driver.py`) gets a third mode `ftg`; `decide()` calls `ftg_core.ftg_desired(a, r, ftg_params(p))` from a **byte-identical vendored copy** of `tools/behavior/ftg_core.py` (`FTG_CORE_SOURCE` names the sim commit). Everything after the desired steering is the team's code: rate limit, swept-path selection, per-side clamps, AUTO gating, 0.5 m/s² ramp, latch, status. `NO_GAP` latches like gap mode. Default `mode` stays `wall`.
 - Driver parameters `ftg_*` (car values): fov 180°, max range 10 m, smooth 5, fill 6 beams, car radius 0.25 m, min free 1.0 m, disparity 0.3 / 0.25 m, pursuit max 1.2 m; fixed: unknown = blocked, centre aim, pursuit with the guard's `LIDAR_X_M` / `WHEELBASE_M`, `max_steer` = larger side (the driver clamps per side).
@@ -121,6 +127,7 @@ Car assumptions to check (S0.2, S0.4): scan topic `/scan`; LiDAR mounted facing 
 
 | 7 Dec | workspace (cloud), car branch `ahmad/ftg-mode` @ `61bdfa1` | P5 mode ftg, P7b | team `reactive_driver.py --self-test` PASS, old rows identical; ftg rows: straight 0 / 1 / 3 silent beams +0.000, corner R 1.2 entry ±0.160, wall 0.9 m ahead DEAD_END latched, laps both ways at 0.3 / 0.5 / 0.7 / 1.0 m/s with steering 0.15 s late max offset 0.167–0.175 m; `auto_supervisor` and `driver_replay_grid` self-tests PASS; our suite `262 passed, 18 subtests` with `F1TENTH_CAR_REPO`, `256 passed, 6 skipped` without; contract test fails when the copy changes by one byte, skips on `61bdfa1` |
 | 7 Dec | Ahmad's laptop | same | pending |
+| 9 Dec | workspace (cloud) | P4 `unknown_ahead_slow`; car patch v2 on `742792c` | `271 passed, 7 skipped` (278 passed with `F1TENTH_CAR_REPO`); offline laps 4/4, 40.0 / 40.0 / 40.1 / 40.1 s (unchanged); car `--self-test`, `auto_supervisor`, `driver_replay_grid` PASS with the new copy; contract test failed on the old copy as designed, then passed |
 
 ## Known limits (so far)
 - A car radius set too small lets the car aim at gaps it cannot pass. On the car, the radius must include a safety margin (car width 0.31 m means 0.155 m half-width, plus margin).

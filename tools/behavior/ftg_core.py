@@ -243,6 +243,7 @@ class FtgParams:
     lidar_x: float = 0.0         # m, laser ahead of the rear axle (pursuit only; car 0.215)
     wheelbase: float = 0.33      # m, pursuit only (car 0.26)
     pursuit_max_dist: float = 1.2  # m, pursuit target at most this far (team gap mode: 1.5 x 0.8)
+    unknown_ahead_slow: bool = False  # unknown beams in the path cone -> speed <= v_min (car, P4 / review W2)
 
 
 @dataclass
@@ -256,8 +257,10 @@ class FtgResult:
 
 def _plan(ranges, angle_min, inc, p):
     """F1 ... F4 shared by ftg_step (sim node) and ftg_desired (team driver).
-    -> (r, i0, closest, gap, aim) with gap/aim in KEPT-beam indices, or None when no
-    usable beam. gap/aim are None when there is no free gap."""
+    -> (r, i0, closest, gap, aim, unknown_ahead) with gap/aim in KEPT-beam indices, or None
+    when no usable beam. gap/aim are None when there is no free gap. unknown_ahead: a beam
+    with no usable range (after the short-run fill) lies inside the cone the car's path
+    covers at the stop distance, |angle| <= atan(path_half_width / stop_dist) (P4)."""
     r, i0 = preprocess(ranges, angle_min, inc, p.fov_deg, p.max_range, p.smooth_n,
                        p.no_return_free)
     if r.size == 0:
@@ -269,12 +272,14 @@ def _plan(ranges, angle_min, inc, p):
     x, y = r * np.cos(ang), r * np.sin(ang)
     in_path = (r > 0) & (x > 0) & (np.abs(y) <= p.path_half_width)
     closest = float(x[in_path].min()) if in_path.any() else p.max_range
+    cone = math.atan2(p.path_half_width, p.stop_dist)
+    unknown_ahead = bool(np.any((r <= 0) & (np.abs(ang) <= cone)))
     if p.disparity_threshold > 0:
         r = extend_disparities(r, inc, p.disparity_half_width, p.disparity_threshold)
     gap = max_gap(apply_bubble(r, inc, p.car_radius), p.min_free)
     if gap is None:
-        return r, i0, closest, None, None
-    return r, i0, closest, gap, aim_index(r, gap[0], gap[1], p.aim_mode, p.aim_tol)
+        return r, i0, closest, None, None, unknown_ahead
+    return r, i0, closest, gap, aim_index(r, gap[0], gap[1], p.aim_mode, p.aim_tol), unknown_ahead
 
 
 def ftg_step(ranges, angle_min, inc, p):
@@ -288,7 +293,7 @@ def ftg_step(ranges, angle_min, inc, p):
     pl = _plan(ranges, angle_min, inc, p)
     if pl is None:
         return FtgResult(0.0, 0.0, -1, (), 0.0)
-    r, i0, closest, gap, a = pl
+    r, i0, closest, gap, a, unknown_ahead = pl
     if gap is None:
         return FtgResult(0.0, 0.0, -1, (), closest)
     s, e = gap
@@ -297,6 +302,8 @@ def ftg_step(ranges, angle_min, inc, p):
     else:
         steer = steer_to_target(angle_min + (i0 + a) * inc, r[a], p)
     speed = speed_rule(steer, closest, p.v_min, p.v_max, p.stop_dist, p.slow_dist, p.max_steer)
+    if p.unknown_ahead_slow and unknown_ahead and speed > 0.0:
+        speed = min(speed, p.v_min)       # cannot see the path: crawl (review W2)
     return FtgResult(steer, speed, i0 + a, (i0 + s, i0 + e), closest)
 
 
@@ -315,7 +322,7 @@ def ftg_desired(angles, ranges, p):
     pl = _plan(ranges, float(a[0]), inc, p)
     if pl is None or pl[3] is None:
         return None, dict(reason="NO_GAP")
-    r, i0, closest, (s, e), k = pl
+    r, i0, closest, (s, e), k, _ = pl
     st = steer_to_target(a[i0 + k], r[k], p)
     return st, dict(reason="FTG", aim_deg=round(math.degrees(a[i0 + k]), 1),
                     gap_deg=[round(math.degrees(a[i0 + s]), 1), round(math.degrees(a[i0 + e]), 1)],
