@@ -33,7 +33,10 @@ Evidence: laptop `python3 -m pytest -q tests/behavior` → 102 passed (2 Dec, co
 ### N2c `tools/behavior/make_team_format_path.py` (added 9 Dec, S5)
 - Imports the team's `build_path` (smoothing spline, push away from walls, curvature check) from the car-repo clone, gives it our sim lap + the sim map (PNG, read here with the team's thresholds because the team `GridMap` reads PGM only) and writes `reference/generated/sim_race_path.csv` exactly like the team's writer. Nothing in the car repo is changed.
 - Result on `uj_technical_loop_v1` (car repo `742792c`, wheelbase 0.33): 699 points, 34.936 m, feasible, κ max 0.704 left / 0.586 right (limits 0.937 / 0.839), clearance min 0.483 m, max 0.112 m off the lap.
+- Line endings: the team's writer (Python `csv.writer`) ends lines with `\r\n`; `git am` stores the committed copy with `\n`. Same numbers (`diff --strip-trailing-cr` → SAME on the laptop, 9 Dec); the loader reads both.
 - Offline planner loop (`lp_offline_run.py`, new `route_file` option, 3 boxes, 4 starts): hand route 4/4 laps, 0 contacts, min clearance 0.065–0.067 m; **team-format path 4/4 laps, 0 contacts, min clearance 0.151–0.160 m**, steering ≤ 0.206 rad; same path at car limits (0.315 rad, wheelbase 0.26, 0.7 / 0.5 m/s): 4/4, 0 contacts, min clearance 0.150–0.155 m.
+
+Evidence 9 Dec laptop: `279 passed, 10 skipped` / `289 passed` with `F1TENTH_CAR_REPO`; tool on the laptop makes the same path (SAME ignoring line endings); offline planner identical to the cloud (4/4, 0 contacts, 0.151–0.160 m); Gym lap on the team-format path ✔ (`results/global-path-team-format-sim.md`); pushed `0cd57ff`.
 
 ## Node (N2): `tools/behavior/global_path_node.py`
 ```
