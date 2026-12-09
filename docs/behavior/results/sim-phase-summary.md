@@ -16,7 +16,7 @@ the team's own self-tests, the team's own code inside our tests, Ahmad's laptop 
 | Car-copy loop | S6 P12 (decision 010) | 300 / 312 tests; quick runs identical to cloud; pushed `1cd5a16` | — (test tool) | before every car step |
 | Planner driver | S7 N3c | cloud: 12 / 14 tests; car-copy 8/8 laps, 63 box rows, 0 contacts | in `behavior_driver.py` | C3 |
 | Behaviour driver | S8 F16c | cloud: 11 / 12 tests; car node: 5 team self-tests PASS, contract test, break-on-purpose check; car-copy scenarios (results part 4) | `behavior_driver.py`, supervisor `--driver behavior` (car patch, laptop only) | C2–C4 |
-| Car node in the Gym | S9 | plan written before the run (`plans/sim-S9-gym-car-node.md`) | the car node itself | — |
+| Car node in the Gym | S9 | laptop Gym: run A2 ~5.8 laps, 18 / 18 boxes avoided, 0 collisions, 20 Hz, 1 publisher; pose fault → FTG → back (FTG after 0.6–0.7 s: criterion 0.5 s missed, recorded); B centred box → STOP ×3; C `blocked_action ftg` → FTG after 3.0 s. Found + fixed: STOP for ever on a non-box reason (`results/sim-S9-gym-car-node.md`) | the car node itself | — |
 
 ## Car-copy findings that change the car plan
 1. **Box runs only up to 0.7 m/s.** At 1.0 m/s both team-driver modes hit a centred box in a 1.6 m lane, even seen
