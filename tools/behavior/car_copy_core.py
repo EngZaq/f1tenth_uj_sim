@@ -114,7 +114,9 @@ class Box:
     y: float
     half: float = 0.125              # 0.25 m box
     appear_m: float = None           # None = there from the start; else appears when the car's front is this close
+    gone_after: float = None         # s: the box is taken away at this time (None = stays)
     shown: bool = False
+    gone: bool = False
 
     def segments(self):
         h = self.half
@@ -187,12 +189,17 @@ class World:
         self._wall_pts = _sample(self.walls)
         self._box_pts = {}
 
-    def update(self, pose):
-        """Show pop-up boxes whose distance from the car front is <= appear_m. -> boxes shown now."""
+    def update(self, pose, t=None):
+        """Show pop-up boxes whose distance from the car front is <= appear_m; take away boxes whose gone_after
+        time has come. -> boxes shown now."""
         x, y, th = pose
         fx, fy = x + self.p.body_front * math.cos(th), y + self.p.body_front * math.sin(th)
         new = []
         for b in self.boxes:
+            if t is not None and b.gone_after is not None and t >= b.gone_after:
+                b.shown, b.gone = False, True
+            if b.gone:
+                continue
             if not b.shown and (b.appear_m is None or math.hypot(b.x - fx, b.y - fy) - b.half <= b.appear_m):
                 b.shown = True
                 new.append(b)
@@ -215,7 +222,7 @@ class World:
         cw = body_clearance(near, pose, self.p)
         cb = math.inf
         for i, b in enumerate(self.boxes):
-            if math.hypot(b.x - x, b.y - y) < 1.2:
+            if not b.gone and math.hypot(b.x - x, b.y - y) < 1.2:
                 pts = self._box_pts.setdefault(i, _sample(b.segments()))
                 cb = min(cb, body_clearance(pts, pose, self.p))
         return cw, cb
@@ -230,6 +237,7 @@ class RunResult:
     min_box_m: float = math.inf
     v_max: float = 0.0
     stop_v: float = None           # speed when the stop was latched
+    mux_latched: str = None        # the mux latched STOP (reason), also after a driver stop
     pose: tuple = None
     log: list = field(default_factory=list)
 
@@ -248,9 +256,10 @@ def run(driver, world, car, guard, gate, done, t_max=120.0, dt=0.01, scan_hz=30.
     mode, stop_kind = 'AUTO_ACTIVE', None
     k, t = 0, 0.0
     while t < t_max:
-        world.update(car.pose)
+        world.update(car.pose, t)
         if t >= next_scan - 1e-9:
             scan = world.scan(car.pose)
+            scan.pose, scan.stamp = car.pose, t        # pose at the scan stamp (a driver may use it, N3c)
             next_scan += 1.0 / scan_hz
         if t >= next_ctrl - 1e-9:
             next_ctrl += 1.0 / ctrl_hz
@@ -259,10 +268,14 @@ def run(driver, world, car, guard, gate, done, t_max=120.0, dt=0.01, scan_hz=30.
             if mode == 'AUTO_ACTIVE':
                 if out.get('latch') and stop_kind is None:
                     stop_kind, res.reason, res.stop_v = 'DRIVER_STOP', out['latch'], car.v
-                if v_req > 1e-5:
-                    ready, _, why = gate(guard(scan, max(0.0, v_req), d_req), low_visibility)
-                    if not ready:
-                        mode = 'STOP'
+                # As physical_drive_mux.py: the swept-path check runs on EVERY AUTO command, speed 0 included, and
+                # evaluate_request checks it before ZERO_REQUEST -> a failed check latches STOP even while the
+                # driver asks for 0 (e.g. stopped in front of a box). Re-arming is the operator's job.
+                ready, _, why = gate(guard(scan, max(0.0, v_req), d_req), low_visibility)
+                if not ready:
+                    mode = 'STOP'
+                    res.mux_latched = why
+                    if stop_kind is None:
                         stop_kind, res.reason, res.stop_v = 'GUARD_STOP', why, car.v
             if mode == 'AUTO_ACTIVE' and v_req > 1e-5:
                 car.command(t, min(v_req, max_speed), max(-p.max_right, min(p.max_left, d_req)))

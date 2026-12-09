@@ -1,46 +1,46 @@
 team driver FTG_CORE_SOURCE: EngZaq/f1tenth_uj_sim behavior/ahmad tools/behavior/ftg_core.py sha256 6660e0a76930
-POP  ftg  lane 1.1 v 0.3 appear 0.6 (stop needs 0.10)  DRIVER_STOP t   17.6  vmax 0.30  wall 0.367  box 0.495  reason DEAD_END
-POP  ftg  lane 1.1 v 0.3 appear 0.8 (stop needs 0.10)  DRIVER_STOP t   17.1  vmax 0.30  wall 0.367  box 0.625  reason DEAD_END
-POP  ftg  lane 1.1 v 0.3 appear 1.0 (stop needs 0.10)  DRIVER_STOP t   17.0  vmax 0.30  wall 0.367  box 0.670  reason DEAD_END
-POP  ftg  lane 1.1 v 0.3 appear 1.5 (stop needs 0.10)  DRIVER_STOP t   17.0  vmax 0.30  wall 0.367  box 0.670  reason DEAD_END
-POP  ftg  lane 1.1 v 0.3 appear 2.0 (stop needs 0.10)  DRIVER_STOP t   17.0  vmax 0.30  wall 0.367  box 0.670  reason DEAD_END
-POP  ftg  lane 1.1 v 0.5 appear 0.6 (stop needs 0.18)  DRIVER_STOP t   11.2  vmax 0.50  wall 0.354  box 0.387  reason DEAD_END
-POP  ftg  lane 1.1 v 0.5 appear 0.8 (stop needs 0.18)  DRIVER_STOP t   10.9  vmax 0.50  wall 0.361  box 0.539  reason DEAD_END
-POP  ftg  lane 1.1 v 0.5 appear 1.0 (stop needs 0.18)  DRIVER_STOP t   10.9  vmax 0.50  wall 0.360  box 0.538  reason DEAD_END
-POP  ftg  lane 1.1 v 0.5 appear 1.5 (stop needs 0.18)  DRIVER_STOP t   10.9  vmax 0.50  wall 0.360  box 0.538  reason DEAD_END
-POP  ftg  lane 1.1 v 0.5 appear 2.0 (stop needs 0.18)  DRIVER_STOP t   10.9  vmax 0.50  wall 0.360  box 0.538  reason DEAD_END
-POP  ftg  lane 1.1 v 0.7 appear 0.6 (stop needs 0.27)  DRIVER_STOP t    8.7  vmax 0.70  wall 0.362  box 0.292  reason DEAD_END
-POP  ftg  lane 1.1 v 0.7 appear 0.8 (stop needs 0.27)  DRIVER_STOP t    8.4  vmax 0.70  wall 0.367  box 0.441  reason DEAD_END
-POP  ftg  lane 1.1 v 0.7 appear 1.0 (stop needs 0.27)  DRIVER_STOP t    8.4  vmax 0.70  wall 0.353  box 0.431  reason DEAD_END
-POP  ftg  lane 1.1 v 0.7 appear 1.5 (stop needs 0.27)  DRIVER_STOP t    8.4  vmax 0.70  wall 0.353  box 0.431  reason DEAD_END
-POP  ftg  lane 1.1 v 0.7 appear 2.0 (stop needs 0.27)  DRIVER_STOP t    8.4  vmax 0.70  wall 0.353  box 0.431  reason DEAD_END
-POP  ftg  lane 1.1 v 1.0 appear 0.6 (stop needs 0.43)  DRIVER_STOP t    6.9  vmax 1.00  wall 0.322  box 0.137  reason DEAD_END
-POP  ftg  lane 1.1 v 1.0 appear 0.8 (stop needs 0.43)  DRIVER_STOP t    6.8  vmax 1.00  wall 0.323  box 0.284  reason DEAD_END
-POP  ftg  lane 1.1 v 1.0 appear 1.0 (stop needs 0.43)  DRIVER_STOP t    6.8  vmax 1.00  wall 0.350  box 0.236  reason DEAD_END
-POP  ftg  lane 1.1 v 1.0 appear 1.5 (stop needs 0.43)  DRIVER_STOP t    6.8  vmax 1.00  wall 0.350  box 0.289  reason DEAD_END
-POP  ftg  lane 1.1 v 1.0 appear 2.0 (stop needs 0.43)  DRIVER_STOP t    6.8  vmax 1.00  wall 0.350  box 0.289  reason DEAD_END
-POP  ftg  lane 1.6 v 0.3 appear 0.6 (stop needs 0.10)  DRIVER_STOP t   18.0  vmax 0.30  wall 0.600  box 0.350  reason DEAD_END
-POP  ftg  lane 1.6 v 0.3 appear 0.8 (stop needs 0.10)  DRIVER_STOP t   18.0  vmax 0.30  wall 0.575  box 0.348  reason DEAD_END
-POP  ftg  lane 1.6 v 0.3 appear 1.0 (stop needs 0.10)  DRIVER_STOP t   18.0  vmax 0.30  wall 0.590  box 0.351  reason DEAD_END
-POP  ftg  lane 1.6 v 0.3 appear 1.5 (stop needs 0.10)  DRIVER_STOP t   18.0  vmax 0.30  wall 0.590  box 0.350  reason DEAD_END
-POP  ftg  lane 1.6 v 0.3 appear 2.0 (stop needs 0.10)  DRIVER_STOP t   18.0  vmax 0.30  wall 0.590  box 0.350  reason DEAD_END
-POP  ftg  lane 1.6 v 0.5 appear 0.6 (stop needs 0.18)  DRIVER_STOP t   11.5  vmax 0.50  wall 0.576  box 0.274  reason DEAD_END
-POP  ftg  lane 1.6 v 0.5 appear 0.8 (stop needs 0.18)  DRIVER_STOP t   11.4  vmax 0.50  wall 0.572  box 0.275  reason DEAD_END
-POP  ftg  lane 1.6 v 0.5 appear 1.0 (stop needs 0.18)  DRIVER_STOP t   11.4  vmax 0.50  wall 0.575  box 0.276  reason DEAD_END
-POP  ftg  lane 1.6 v 0.5 appear 1.5 (stop needs 0.18)  DRIVER_STOP t   11.4  vmax 0.50  wall 0.571  box 0.275  reason DEAD_END
-POP  ftg  lane 1.6 v 0.5 appear 2.0 (stop needs 0.18)  DRIVER_STOP t   11.4  vmax 0.50  wall 0.571  box 0.275  reason DEAD_END
-POP  ftg  lane 1.6 v 0.7 appear 0.6 (stop needs 0.27)  DRIVER_STOP t    8.8  vmax 0.70  wall 0.561  box 0.180  reason DEAD_END
-POP  ftg  lane 1.6 v 0.7 appear 0.8 (stop needs 0.27)  DRIVER_STOP t    8.9  vmax 0.70  wall 0.477  box 0.118  reason DEAD_END
-POP  ftg  lane 1.6 v 0.7 appear 1.0 (stop needs 0.27)  DRIVER_STOP t    8.8  vmax 0.70  wall 0.543  box 0.148  reason DEAD_END
-POP  ftg  lane 1.6 v 0.7 appear 1.5 (stop needs 0.27)  DRIVER_STOP t    8.8  vmax 0.70  wall 0.543  box 0.148  reason DEAD_END
-POP  ftg  lane 1.6 v 0.7 appear 2.0 (stop needs 0.27)  DRIVER_STOP t    8.8  vmax 0.70  wall 0.543  box 0.148  reason DEAD_END
-POP  ftg  lane 1.6 v 1.0 appear 0.6 (stop needs 0.43)  CONTACT     t    7.0  vmax 1.00  wall 0.474  box 0.000  reason BOX
-POP  ftg  lane 1.6 v 1.0 appear 0.8 (stop needs 0.43)  CONTACT     t    7.0  vmax 1.00  wall 0.561  box 0.000  reason BOX
-POP  ftg  lane 1.6 v 1.0 appear 1.0 (stop needs 0.43)  CONTACT     t    7.0  vmax 1.00  wall 0.477  box 0.000  reason BOX
-POP  ftg  lane 1.6 v 1.0 appear 1.5 (stop needs 0.43)  CONTACT     t    7.0  vmax 1.00  wall 0.477  box 0.000  reason BOX
-POP  ftg  lane 1.6 v 1.0 appear 2.0 (stop needs 0.43)  CONTACT     t    7.0  vmax 1.00  wall 0.477  box 0.000  reason BOX
-POP  ftg  lane 2.2 v 0.3 appear 0.6 (stop needs 0.10)  DRIVER_STOP t   18.2  vmax 0.30  wall inf  box 0.296  reason DEAD_END
-POP  ftg  lane 2.2 v 0.3 appear 0.8 (stop needs 0.10)  DRIVER_STOP t   19.2  vmax 0.30  wall 0.660  box 0.033  reason DEAD_END
+POP  ftg  lane 1.1 v 0.3 appear 0.6 (stop needs 0.10)  DRIVER_STOP t   17.6  vmax 0.30  wall 0.367  box 0.497  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.1 v 0.3 appear 0.8 (stop needs 0.10)  DRIVER_STOP t   17.1  vmax 0.30  wall 0.367  box 0.621  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.1 v 0.3 appear 1.0 (stop needs 0.10)  DRIVER_STOP t   17.0  vmax 0.30  wall 0.367  box 0.675  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.1 v 0.3 appear 1.5 (stop needs 0.10)  DRIVER_STOP t   17.0  vmax 0.30  wall 0.367  box 0.675  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.1 v 0.3 appear 2.0 (stop needs 0.10)  DRIVER_STOP t   17.0  vmax 0.30  wall 0.367  box 0.675  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.1 v 0.5 appear 0.6 (stop needs 0.18)  DRIVER_STOP t   11.2  vmax 0.50  wall 0.373  box 0.394  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.1 v 0.5 appear 0.8 (stop needs 0.18)  DRIVER_STOP t   10.9  vmax 0.50  wall 0.354  box 0.536  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.1 v 0.5 appear 1.0 (stop needs 0.18)  DRIVER_STOP t   10.9  vmax 0.50  wall 0.358  box 0.537  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.1 v 0.5 appear 1.5 (stop needs 0.18)  DRIVER_STOP t   10.9  vmax 0.50  wall 0.358  box 0.537  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.1 v 0.5 appear 2.0 (stop needs 0.18)  DRIVER_STOP t   10.9  vmax 0.50  wall 0.358  box 0.537  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.1 v 0.7 appear 0.6 (stop needs 0.27)  DRIVER_STOP t    8.7  vmax 0.70  wall 0.367  box 0.298  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.1 v 0.7 appear 0.8 (stop needs 0.27)  DRIVER_STOP t    8.4  vmax 0.70  wall 0.361  box 0.431  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.1 v 0.7 appear 1.0 (stop needs 0.27)  DRIVER_STOP t    8.4  vmax 0.70  wall 0.333  box 0.425  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.1 v 0.7 appear 1.5 (stop needs 0.27)  DRIVER_STOP t    8.4  vmax 0.70  wall 0.333  box 0.425  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.1 v 0.7 appear 2.0 (stop needs 0.27)  DRIVER_STOP t    8.4  vmax 0.70  wall 0.333  box 0.425  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.1 v 1.0 appear 0.6 (stop needs 0.43)  DRIVER_STOP t    6.9  vmax 1.00  wall 0.350  box 0.143  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.1 v 1.0 appear 0.8 (stop needs 0.43)  DRIVER_STOP t    6.8  vmax 1.00  wall 0.350  box 0.288  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.1 v 1.0 appear 1.0 (stop needs 0.43)  DRIVER_STOP t    6.8  vmax 1.00  wall 0.306  box 0.225  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.1 v 1.0 appear 1.5 (stop needs 0.43)  DRIVER_STOP t    6.8  vmax 1.00  wall 0.319  box 0.275  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.1 v 1.0 appear 2.0 (stop needs 0.43)  DRIVER_STOP t    6.8  vmax 1.00  wall 0.319  box 0.275  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.6 v 0.3 appear 0.6 (stop needs 0.10)  DRIVER_STOP t   18.0  vmax 0.30  wall 0.597  box 0.346  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.6 v 0.3 appear 0.8 (stop needs 0.10)  DRIVER_STOP t   18.0  vmax 0.30  wall 0.563  box 0.344  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.6 v 0.3 appear 1.0 (stop needs 0.10)  DRIVER_STOP t   18.0  vmax 0.30  wall 0.579  box 0.346  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.6 v 0.3 appear 1.5 (stop needs 0.10)  DRIVER_STOP t   18.0  vmax 0.30  wall 0.579  box 0.346  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.6 v 0.3 appear 2.0 (stop needs 0.10)  DRIVER_STOP t   18.0  vmax 0.30  wall 0.579  box 0.346  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.6 v 0.5 appear 0.6 (stop needs 0.18)  DRIVER_STOP t   11.5  vmax 0.50  wall 0.571  box 0.269  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.6 v 0.5 appear 0.8 (stop needs 0.18)  DRIVER_STOP t   11.4  vmax 0.50  wall 0.563  box 0.273  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.6 v 0.5 appear 1.0 (stop needs 0.18)  DRIVER_STOP t   11.4  vmax 0.50  wall 0.564  box 0.274  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.6 v 0.5 appear 1.5 (stop needs 0.18)  DRIVER_STOP t   11.4  vmax 0.50  wall 0.564  box 0.274  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.6 v 0.5 appear 2.0 (stop needs 0.18)  DRIVER_STOP t   11.4  vmax 0.50  wall 0.564  box 0.274  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.6 v 0.7 appear 0.6 (stop needs 0.27)  DRIVER_STOP t    8.8  vmax 0.70  wall 0.536  box 0.174  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.6 v 0.7 appear 0.8 (stop needs 0.27)  DRIVER_STOP t    8.9  vmax 0.70  wall 0.419  box 0.110  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.6 v 0.7 appear 1.0 (stop needs 0.27)  DRIVER_STOP t    8.8  vmax 0.70  wall 0.542  box 0.148  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.6 v 0.7 appear 1.5 (stop needs 0.27)  DRIVER_STOP t    8.8  vmax 0.70  wall 0.541  box 0.148  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.6 v 0.7 appear 2.0 (stop needs 0.27)  DRIVER_STOP t    8.8  vmax 0.70  wall 0.541  box 0.148  reason DEAD_END  +mux STOP
+POP  ftg  lane 1.6 v 1.0 appear 0.6 (stop needs 0.43)  CONTACT     t    7.0  vmax 1.00  wall 0.425  box 0.000  reason BOX  +mux STOP
+POP  ftg  lane 1.6 v 1.0 appear 0.8 (stop needs 0.43)  CONTACT     t    7.0  vmax 1.00  wall 0.561  box 0.000  reason BOX  +mux STOP
+POP  ftg  lane 1.6 v 1.0 appear 1.0 (stop needs 0.43)  CONTACT     t    7.0  vmax 1.00  wall 0.430  box 0.000  reason BOX  +mux STOP
+POP  ftg  lane 1.6 v 1.0 appear 1.5 (stop needs 0.43)  CONTACT     t    7.0  vmax 1.00  wall 0.430  box 0.000  reason BOX  +mux STOP
+POP  ftg  lane 1.6 v 1.0 appear 2.0 (stop needs 0.43)  CONTACT     t    7.0  vmax 1.00  wall 0.430  box 0.000  reason BOX  +mux STOP
+POP  ftg  lane 2.2 v 0.3 appear 0.6 (stop needs 0.10)  DRIVER_STOP t   18.2  vmax 0.30  wall inf  box 0.296  reason DEAD_END  +mux STOP
+POP  ftg  lane 2.2 v 0.3 appear 0.8 (stop needs 0.10)  DRIVER_STOP t   19.2  vmax 0.30  wall 0.657  box 0.036  reason DEAD_END  +mux STOP
 POP  ftg  lane 2.2 v 0.3 appear 1.0 (stop needs 0.10)  DONE        t   21.8  vmax 0.30  wall 0.441  box 0.031  reason None
 POP  ftg  lane 2.2 v 0.3 appear 1.5 (stop needs 0.10)  DONE        t   21.8  vmax 0.30  wall 0.441  box 0.031  reason None
 POP  ftg  lane 2.2 v 0.3 appear 2.0 (stop needs 0.10)  DONE        t   21.8  vmax 0.30  wall 0.441  box 0.031  reason None
@@ -59,4 +59,4 @@ POP  ftg  lane 2.2 v 1.0 appear 0.8 (stop needs 0.43)  DONE        t    7.9  vma
 POP  ftg  lane 2.2 v 1.0 appear 1.0 (stop needs 0.43)  DONE        t    7.9  vmax 1.00  wall 0.206  box 0.241  reason None
 POP  ftg  lane 2.2 v 1.0 appear 1.5 (stop needs 0.43)  DONE        t    7.9  vmax 1.00  wall 0.206  box 0.241  reason None
 POP  ftg  lane 2.2 v 1.0 appear 2.0 (stop needs 0.43)  DONE        t    7.9  vmax 1.00  wall 0.206  box 0.241  reason None
-done in 157 s
+done in 104 s

@@ -126,3 +126,31 @@ class TeamDriverFtgTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---------------------------------------------------------------- behaviour driver (S8, 9 Dec)
+BEHAVIOR_FILES = ("behavior_core.py", "behavior_driver_core.py", "follow_core.py", "frenet_core.py",
+                  "local_planner_core.py", "obstacle_detector_core.py", "planner_driver_core.py")
+CAR_BEH = CAR / "tools/real_car_tests/behavior_driver.py" if CAR else None
+
+
+@unittest.skipIf(CAR is None or CAR_BEH is None or not CAR_BEH.is_file(),
+                 "F1TENTH_CAR_REPO not set, or the car branch has no behavior_driver.py yet")
+class BehaviorVendoredTest(unittest.TestCase):
+    """tools/real_car_tests/behavior/*.py must be byte-identical to ours, and BEHAVIOR_SOURCES must name them."""
+
+    def test_copies_identical_and_named(self):
+        import hashlib
+        import re
+        text = CAR_BEH.read_text()
+        for name in BEHAVIOR_FILES:
+            ours = (ROOT / "tools/behavior" / name).read_bytes()
+            car = (CAR / "tools/real_car_tests/behavior" / name).read_bytes()
+            self.assertEqual(ours, car, f"car copy of {name} differs: copy ours over it, update BEHAVIOR_SOURCES")
+            m = re.search(r"'%s': '([0-9a-f]{12})'" % re.escape(name), text)
+            self.assertIsNotNone(m, f"BEHAVIOR_SOURCES has no line for {name}")
+            self.assertEqual(m.group(1), hashlib.sha256(ours).hexdigest()[:12], f"BEHAVIOR_SOURCES hash of {name}")
+
+    def test_supervisor_knows_the_driver(self):
+        sup = (CAR / "tools/real_car_tests/auto_supervisor.py").read_text()
+        self.assertIn("behavior=dict(status='/behavior_driver/status', node='behavior_driver'", sup)

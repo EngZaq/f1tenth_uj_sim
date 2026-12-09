@@ -200,6 +200,15 @@ class Loop(unittest.TestCase):
         self.assertEqual(r.reason, 'MEASURED_OBSTACLE_IN_SWEPT_PATH')
         self.assertAlmostEqual(r.stop_v, 0.5, delta=1e-6)
 
+    def test_mux_checks_zero_speed_commands_too(self):
+        """As physical_drive_mux.py: a failed swept-path check latches STOP even when the driver asks for 0."""
+        def guard(scan, v, d):
+            return dict(ready=v > 0.0, reason='MEASURED_OBSTACLE_IN_SWEPT_PATH')
+        w = corridor_world(lane=1.6, length=30.0)
+        r = run(StaticDriver(0.0), w, Car((0, 0, 0)), guard, gate, lambda c: False, t_max=5.0)
+        self.assertEqual((r.outcome, r.reason, r.mux_latched), ('GUARD_STOP', 'MEASURED_OBSTACLE_IN_SWEPT_PATH',
+                                                                'MEASURED_OBSTACLE_IN_SWEPT_PATH'))
+
     def test_driver_latch_stops(self):
         w = corridor_world(lane=1.6, length=30.0)
         r = run(StaticDriver(0.5, t_latch=3.0), w, Car((0, 0, 0)), pass_guard, gate, lambda c: False, t_max=20.0)

@@ -1,0 +1,73 @@
+team driver FTG_CORE_SOURCE: EngZaq/f1tenth_uj_sim behavior/ahmad tools/behavior/ftg_core.py sha256 6660e0a76930
+PLAN LAP v 0.3 delay 0.15  DONE        t   77.3  vmax 0.30  wall 0.224  box   -    reason None  at 23.0 m of 23.0
+PLAN LAP v 0.5 delay 0.15  DONE        t   47.0  vmax 0.50  wall 0.230  box   -    reason None  at 23.0 m of 23.0
+PLAN LAP v 0.7 delay 0.15  DONE        t   35.2  vmax 0.70  wall 0.226  box   -    reason None  at 23.0 m of 23.0
+PLAN LAP v 1.0 delay 0.15  DONE        t   26.4  vmax 1.00  wall 0.236  box   -    reason None  at 23.0 m of 23.0
+PLAN LAP v 0.3 delay 0.35  DONE        t   77.5  vmax 0.30  wall 0.223  box   -    reason None  at 23.0 m of 23.0
+PLAN LAP v 0.5 delay 0.35  DONE        t   47.1  vmax 0.50  wall 0.238  box   -    reason None  at 23.0 m of 23.0
+PLAN LAP v 0.7 delay 0.35  DONE        t   35.4  vmax 0.70  wall 0.214  box   -    reason None  at 23.0 m of 23.0
+PLAN LAP v 1.0 delay 0.35  DONE        t   27.0  vmax 1.00  wall 0.165  box   -    reason None  at 23.0 m of 23.0
+PLAN POP lane 1.1 v 0.3 appear 0.6  DRIVER_STOP t   17.6  vmax 0.30  wall 0.388  box 0.497  reason DEAD_END  +mux STOP
+PLAN POP lane 1.1 v 0.3 appear 0.8  DRIVER_STOP t   17.1  vmax 0.30  wall 0.385  box 0.642  reason DEAD_END  +mux STOP
+PLAN POP lane 1.1 v 0.3 appear 1.0  DRIVER_STOP t   17.0  vmax 0.30  wall 0.376  box 0.669  reason DEAD_END  +mux STOP
+PLAN POP lane 1.1 v 0.3 appear 1.5  DRIVER_STOP t   15.5  vmax 0.30  wall 0.388  box   -    reason BLOCKED
+PLAN POP lane 1.1 v 0.3 appear 2.0  DRIVER_STOP t   13.5  vmax 0.30  wall 0.388  box   -    reason BLOCKED
+PLAN POP lane 1.1 v 0.3 appear 3.0  DRIVER_STOP t    9.9  vmax 0.30  wall 0.389  box   -    reason BLOCKED
+PLAN POP lane 1.1 v 0.3 appear 4.0  DRIVER_STOP t    6.9  vmax 0.30  wall 0.390  box   -    reason BLOCKED
+PLAN POP lane 1.1 v 0.5 appear 0.6  DRIVER_STOP t   11.2  vmax 0.50  wall 0.383  box 0.396  reason DEAD_END  +mux STOP
+PLAN POP lane 1.1 v 0.5 appear 0.8  DRIVER_STOP t   10.9  vmax 0.50  wall 0.383  box 0.542  reason DEAD_END  +mux STOP
+PLAN POP lane 1.1 v 0.5 appear 1.0  DRIVER_STOP t   10.5  vmax 0.50  wall 0.383  box   -    reason BLOCKED  +mux STOP
+PLAN POP lane 1.1 v 0.5 appear 1.5  DRIVER_STOP t    9.5  vmax 0.50  wall 0.383  box   -    reason BLOCKED
+PLAN POP lane 1.1 v 0.5 appear 2.0  DRIVER_STOP t    8.8  vmax 0.50  wall 0.383  box   -    reason BLOCKED
+PLAN POP lane 1.1 v 0.5 appear 3.0  DRIVER_STOP t    7.1  vmax 0.50  wall 0.383  box   -    reason BLOCKED
+PLAN POP lane 1.1 v 0.5 appear 4.0  DRIVER_STOP t    4.7  vmax 0.50  wall 0.387  box   -    reason BLOCKED
+PLAN POP lane 1.1 v 0.7 appear 0.6  DRIVER_STOP t    8.7  vmax 0.70  wall 0.381  box 0.296  reason DEAD_END  +mux STOP
+PLAN POP lane 1.1 v 0.7 appear 0.8  DRIVER_STOP t    8.4  vmax 0.70  wall 0.381  box 0.472  reason DEAD_END  +mux STOP
+PLAN POP lane 1.1 v 0.7 appear 1.0  DRIVER_STOP t    8.4  vmax 0.70  wall 0.339  box 0.424  reason DEAD_END  +mux STOP
+PLAN POP lane 1.1 v 0.7 appear 1.5  DRIVER_STOP t    7.7  vmax 0.70  wall 0.381  box   -    reason BLOCKED
+PLAN POP lane 1.1 v 0.7 appear 2.0  DRIVER_STOP t    7.2  vmax 0.70  wall 0.381  box   -    reason BLOCKED
+PLAN POP lane 1.1 v 0.7 appear 3.0  DRIVER_STOP t    5.3  vmax 0.70  wall 0.384  box   -    reason BLOCKED
+PLAN POP lane 1.1 v 0.7 appear 4.0  DRIVER_STOP t    4.2  vmax 0.70  wall 0.385  box   -    reason BLOCKED
+PLAN POP lane 1.6 v 0.3 appear 0.6  DRIVER_STOP t   17.9  vmax 0.30  wall 0.606  box 0.392  reason DEAD_END  +mux STOP
+PLAN POP lane 1.6 v 0.3 appear 0.8  DRIVER_STOP t   18.0  vmax 0.30  wall 0.616  box 0.351  reason DEAD_END  +mux STOP
+PLAN POP lane 1.6 v 0.3 appear 1.0  DRIVER_STOP t   18.0  vmax 0.30  wall 0.621  box 0.353  reason DEAD_END  +mux STOP
+PLAN POP lane 1.6 v 0.3 appear 1.5  DRIVER_STOP t   15.5  vmax 0.30  wall 0.638  box   -    reason BLOCKED
+PLAN POP lane 1.6 v 0.3 appear 2.0  DRIVER_STOP t   15.0  vmax 0.30  wall 0.545  box   -    reason BLOCKED
+PLAN POP lane 1.6 v 0.3 appear 3.0  DRIVER_STOP t   12.8  vmax 0.30  wall 0.441  box   -    reason BLOCKED
+PLAN POP lane 1.6 v 0.3 appear 4.0  DRIVER_STOP t   10.1  vmax 0.30  wall 0.419  box   -    reason BLOCKED
+PLAN POP lane 1.6 v 0.5 appear 0.6  DRIVER_STOP t   11.5  vmax 0.50  wall 0.569  box 0.250  reason DEAD_END  +mux STOP
+PLAN POP lane 1.6 v 0.5 appear 0.8  DRIVER_STOP t   11.0  vmax 0.50  wall 0.623  box 0.514  reason BLOCKED  +mux STOP
+PLAN POP lane 1.6 v 0.5 appear 1.0  DRIVER_STOP t   10.5  vmax 0.50  wall 0.633  box   -    reason BLOCKED  +mux STOP
+PLAN POP lane 1.6 v 0.5 appear 1.5  DRIVER_STOP t    9.6  vmax 0.50  wall 0.633  box   -    reason BLOCKED
+PLAN POP lane 1.6 v 0.5 appear 2.0  DRIVER_STOP t    9.6  vmax 0.50  wall 0.563  box   -    reason BLOCKED
+PLAN POP lane 1.6 v 0.5 appear 3.0  DRIVER_STOP t   10.1  vmax 0.50  wall 0.333  box   -    reason BLOCKED
+PLAN POP lane 1.6 v 0.5 appear 4.0  DRIVER_STOP t    7.5  vmax 0.50  wall 0.343  box   -    reason BLOCKED
+PLAN POP lane 1.6 v 0.7 appear 0.6  DRIVER_STOP t    8.8  vmax 0.70  wall 0.631  box 0.195  reason DEAD_END  +mux STOP
+PLAN POP lane 1.6 v 0.7 appear 0.8  DRIVER_STOP t    8.8  vmax 0.70  wall 0.593  box 0.196  reason DEAD_END  +mux STOP
+PLAN POP lane 1.6 v 0.7 appear 1.0  DRIVER_STOP t    8.8  vmax 0.70  wall 0.568  box 0.175  reason DEAD_END  +mux STOP
+PLAN POP lane 1.6 v 0.7 appear 1.5  DRIVER_STOP t    7.7  vmax 0.70  wall 0.631  box   -    reason BLOCKED
+PLAN POP lane 1.6 v 0.7 appear 2.0  DRIVER_STOP t    7.4  vmax 0.70  wall 0.605  box   -    reason BLOCKED
+PLAN POP lane 1.6 v 0.7 appear 3.0  DRIVER_STOP t    7.3  vmax 0.70  wall 0.406  box   -    reason BLOCKED
+PLAN POP lane 1.6 v 0.7 appear 4.0  DRIVER_STOP t    6.7  vmax 0.70  wall 0.395  box   -    reason BLOCKED
+PLAN POP lane 2.2 v 0.3 appear 0.6  DRIVER_STOP t   18.0  vmax 0.30  wall inf  box 0.340  reason BLOCKED  +mux STOP
+PLAN POP lane 2.2 v 0.3 appear 0.8  DRIVER_STOP t   18.1  vmax 0.30  wall inf  box 0.314  reason DEAD_END  +mux STOP
+PLAN POP lane 2.2 v 0.3 appear 1.0  DRIVER_STOP t   18.0  vmax 0.30  wall inf  box 0.353  reason DEAD_END  +mux STOP
+PLAN POP lane 2.2 v 0.3 appear 1.5  DRIVER_STOP t   16.6  vmax 0.30  wall inf  box   -    reason BLOCKED  +mux STOP
+PLAN POP lane 2.2 v 0.3 appear 2.0  DRIVER_STOP t   17.8  vmax 0.30  wall 0.585  box 0.434  reason BLOCKED
+PLAN POP lane 2.2 v 0.3 appear 3.0  DONE        t   21.7  vmax 0.30  wall 0.377  box 0.127  reason None
+PLAN POP lane 2.2 v 0.3 appear 4.0  DONE        t   21.7  vmax 0.30  wall 0.298  box 0.278  reason None
+PLAN POP lane 2.2 v 0.5 appear 0.6  DRIVER_STOP t   11.6  vmax 0.50  wall inf  box 0.195  reason DEAD_END  +mux STOP
+PLAN POP lane 2.2 v 0.5 appear 0.8  DRIVER_STOP t   11.0  vmax 0.50  wall inf  box 0.514  reason BLOCKED  +mux STOP
+PLAN POP lane 2.2 v 0.5 appear 1.0  DRIVER_STOP t   10.5  vmax 0.50  wall inf  box   -    reason BLOCKED  +mux STOP
+PLAN POP lane 2.2 v 0.5 appear 1.5  DRIVER_STOP t   10.8  vmax 0.50  wall 0.771  box 0.606  reason BLOCKED
+PLAN POP lane 2.2 v 0.5 appear 2.0  DRIVER_STOP t   11.3  vmax 0.50  wall 0.620  box 0.354  reason BLOCKED
+PLAN POP lane 2.2 v 0.5 appear 3.0  DONE        t   13.4  vmax 0.50  wall 0.423  box 0.209  reason None
+PLAN POP lane 2.2 v 0.5 appear 4.0  DONE        t   13.5  vmax 0.50  wall 0.288  box 0.327  reason None
+PLAN POP lane 2.2 v 0.7 appear 0.6  DRIVER_STOP t    8.8  vmax 0.70  wall inf  box 0.195  reason DEAD_END  +mux STOP
+PLAN POP lane 2.2 v 0.7 appear 0.8  DRIVER_STOP t    8.9  vmax 0.70  wall inf  box 0.106  reason DEAD_END  +mux STOP
+PLAN POP lane 2.2 v 0.7 appear 1.0  DRIVER_STOP t    8.8  vmax 0.70  wall inf  box 0.175  reason DEAD_END  +mux STOP
+PLAN POP lane 2.2 v 0.7 appear 1.5  DRIVER_STOP t    8.1  vmax 0.70  wall inf  box   -    reason BLOCKED  +mux STOP
+PLAN POP lane 2.2 v 0.7 appear 2.0  DRIVER_STOP t    8.9  vmax 0.70  wall 0.691  box 0.475  reason BLOCKED
+PLAN POP lane 2.2 v 0.7 appear 3.0  DONE        t   12.0  vmax 0.70  wall 0.373  box 0.247  reason None
+PLAN POP lane 2.2 v 0.7 appear 4.0  DONE        t   12.4  vmax 0.70  wall 0.271  box 0.343  reason None
+done in 424 s
