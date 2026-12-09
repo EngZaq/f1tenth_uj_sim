@@ -1,0 +1,18 @@
+BEH lap       v 0.3  DONE        t   77.3  vmax 0.30  wall 0.224  box   -    reason None  states FOLLOW@0.0 > AVOID@33.0 > RETURN@40.0 > FOLLOW@48.4
+BEH pose_lost v 0.3  DONE        t   77.5  vmax 0.30  wall 0.212  box   -    reason None  states FOLLOW@0.0 > FALLBACK@12.4 > RETURN@19.0 > FOLLOW@19.9 > AVOID@33.1 > RETURN@40.2 > FOLLOW@48.5
+BEH box_wait  v 0.3  DONE        t  101.5  vmax 0.30  wall 0.234  box   -    reason None  states FOLLOW@0.0 > AVOID@8.2 > STOP@8.3 > FOLLOW@32.4 > AVOID@57.2 > RETURN@64.3 > FOLLOW@72.5
+BEH box_ftg   v 0.3  DRIVER_STOP t   17.0  vmax 0.30  wall 0.248  box 0.599  reason DEAD_END  +mux STOP  states FOLLOW@0.0 > AVOID@8.2 > STOP@8.3 > FALLBACK@11.3
+BEH box_avoid v 0.3  DONE        t   31.1  vmax 0.30  wall 0.305  box 0.242  reason None  states FOLLOW@0.0 > AVOID@3.0 > RETURN@12.6 > FOLLOW@23.1
+BEH lap       v 0.5  DONE        t   47.0  vmax 0.50  wall 0.230  box   -    reason None  states FOLLOW@0.0 > AVOID@20.3 > RETURN@24.6 > FOLLOW@29.8
+BEH pose_lost v 0.5  DONE        t   47.1  vmax 0.50  wall 0.176  box   -    reason None  states FOLLOW@0.0 > FALLBACK@12.4 > RETURN@19.0 > FOLLOW@20.2 > AVOID@20.4 > RETURN@24.7 > FOLLOW@29.9
+BEH box_wait  v 0.5  DONE        t   74.1  vmax 0.50  wall 0.230  box   -    reason None  states FOLLOW@0.0 > STOP@5.4 > FOLLOW@32.4 > AVOID@47.4 > RETURN@51.6 > FOLLOW@56.9
+BEH box_ftg   v 0.5  DRIVER_STOP t   13.3  vmax 0.50  wall 0.080  box 0.041  reason DEAD_END  +mux STOP  states FOLLOW@0.0 > STOP@5.4 > FALLBACK@8.4
+BEH box_avoid v 0.5  DONE        t   19.1  vmax 0.50  wall 0.273  box 0.294  reason None  states FOLLOW@0.0 > AVOID@2.2 > RETURN@7.8 > FOLLOW@14.9
+BEH lap       v 0.7  DONE        t   35.2  vmax 0.70  wall 0.226  box   -    reason None  states FOLLOW@0.0 > AVOID@14.9 > RETURN@19.1 > FOLLOW@22.9
+BEH pose_lost v 0.7  DONE        t   34.6  vmax 0.70  wall 0.206  box   -    reason None  states FOLLOW@0.0 > FALLBACK@12.4 > AVOID@19.0 > FOLLOW@20.8
+BEH box_wait  v 0.7  DONE        t   63.5  vmax 0.70  wall 0.229  box   -    reason None  states FOLLOW@0.0 > STOP@4.3 > FOLLOW@32.4 > AVOID@43.2 > RETURN@47.4 > FOLLOW@51.3
+BEH box_ftg   v 0.7  DRIVER_STOP t   10.7  vmax 0.70  wall 0.113  box 0.279  reason DEAD_END  +mux STOP  states FOLLOW@0.0 > STOP@4.3 > FALLBACK@7.4
+BEH box_avoid v 0.7  DONE        t   17.4  vmax 0.70  wall 0.256  box 0.349  reason None  states FOLLOW@0.0 > AVOID@2.0 > RETURN@7.5 > FOLLOW@14.8
+BEH box_wait  v 0.7  DONE        t   63.5  vmax 0.70  wall 0.229  box   -    reason None  states FOLLOW@0.0 > STOP@4.3 > FOLLOW@32.4 > AVOID@43.2 > RETURN@47.4 > FOLLOW@51.3
+BEH box_ftg   v 0.7  DRIVER_STOP t   10.7  vmax 0.70  wall 0.113  box 0.279  reason DEAD_END  +mux STOP  states FOLLOW@0.0 > STOP@4.3 > FALLBACK@7.4
+BEH box_avoid v 0.7  DONE        t   17.4  vmax 0.70  wall 0.256  box 0.349  reason None  states FOLLOW@0.0 > AVOID@2.0 > RETURN@7.5 > FOLLOW@14.8

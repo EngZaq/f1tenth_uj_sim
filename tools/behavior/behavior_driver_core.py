@@ -24,6 +24,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from behavior_core import BehaviorFSM, FsmParams, Inputs  # noqa: E402
 
 
+TRACKER_REFUSALS = ('XTE_TOO_LARGE', 'HEADING_ERROR_TOO_LARGE')   # team pure_pursuit_driver.Tracker stop reasons
+
+
 @dataclass
 class PoseLimits:
     max_xy_std_m: float = 0.20      # team pure_pursuit_driver defaults
@@ -78,7 +81,12 @@ class BehaviorDriver:
                                                                         steer=0.0, latch=None, state='STOP')
         fg = self.ftg.decide(scan, now, mux_mode, mux_fresh) if scan is not None else None
         plan_ok = pl.get('publish', False) and pl.get('state') in ('FOLLOW', 'AVOID')
-        state, source = self.fsm.step(Inputs(t=now, scan_ok=scan_ok, pose_ok=ok, plan_ok=plan_ok,
+        # The team Tracker refuses (car > 0.4 m off the local path, or heading > 35 deg off): the planner cannot
+        # drive from here, but a box is not the reason, so this must not wait in STOP for ever (Gym S9, 9 Dec).
+        # It counts like a pose problem: FTG takes over after pose_lost_time and hands back when the plan is
+        # good again within back_max_d of the line.
+        track_fail = ok and not pl.get('publish', False) and pl.get('reason') in TRACKER_REFUSALS
+        state, source = self.fsm.step(Inputs(t=now, scan_ok=scan_ok, pose_ok=ok and not track_fail, plan_ok=plan_ok,
                                              offset=float(pl.get('offset') or 0.0), d=float(pl.get('d') or 0.0)))
         bridged = False
         if source == 'planner' and not pl.get('publish', False) and fg is not None:
@@ -100,6 +108,7 @@ class BehaviorDriver:
             out = dict(speed=0.0, steer=self.last_steer, latch=pl.get('latch') if source == 'planner' else None,
                        reason=why if not ok else pl.get('reason'))
         self.last_steer = float(out['steer'])
-        out.update(state=state, source=source, used=source_used, bridged=bridged, pose_ok=ok, pose_reason=why,
+        out.update(state=state, source=source, used=source_used, bridged=bridged, pose_ok=ok,
+                   pose_reason=why or (pl.get('reason') if track_fail else None), planner_reason=pl.get('reason'),
                    planner=pl.get('state'), ftg=None if fg is None else fg.get('selection'))
         return out

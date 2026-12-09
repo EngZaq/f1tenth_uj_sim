@@ -140,6 +140,14 @@ class Driver(unittest.TestCase):
         out = d.step(sc, (0, 0, 0), (0, 0, 0), 0.0, 0.0, 'AUTO_ACTIVE')
         self.assertEqual((out['latch'], out['speed'], out['state']), ('DEAD_END', 0.0, 'STOP'))
 
+    def test_dead_end_without_latch_inside_behaviour_driver(self):
+        d = driver(select=dead_select)
+        d.p.latch_blocked = False
+        sc = scan_of(corridor_world(lane=1.1, length=12.0).segments(), (0.0, 0.0, 0.0))
+        out = d.step(sc, (0, 0, 0), (0, 0, 0), 0.0, 0.0, 'AUTO_ACTIVE')
+        self.assertEqual((out['state'], out['reason'], out['speed'], out['latch']), ('BLOCKED', 'DEAD_END', 0.0, None))
+        self.assertIsNone(d.latch)
+
     def test_not_auto_no_speed(self):
         d = driver()
         sc = scan_of(corridor_world(lane=1.1, length=12.0).segments(), (0.0, 0.0, 0.0))

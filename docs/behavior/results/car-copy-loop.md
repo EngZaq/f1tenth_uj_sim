@@ -75,7 +75,7 @@ detector's circle and the 0.07 m inflation are added, so it stops there too (the
 ## 4. Behaviour driver (S8, F16c): planner + FTG fallback + FSM in one driver
 `behavior_driver_core.py` with `PlanDriver` (latch off), the team's `Driver` mode ftg, the F16 FSM; team mux guard;
 steering delay 0.15 s. Copy track (lane 1.1 m) unless noted. AMCL quality is injected (the pose itself is exact).
-Rows at 0.5 m/s (0.3 / 0.7 m/s: next patch):
+Rows at 0.5 m/s (all 15 rows 0.3 / 0.5 / 0.7: `car-copy-2026-12-09/behavior.txt`; 0.3 and 0.7 summarised below):
 | scenario | result | states |
 |---|---|---|
 | lap | LAP, wall 0.230 m | FOLLOW → AVOID (hairpin, no box) → RETURN → FOLLOW |
@@ -83,6 +83,11 @@ Rows at 0.5 m/s (0.3 / 0.7 m/s: next patch):
 | box wait (centred box at 5 m, taken away at 30 s), `blocked_action stop` | LAP, no contact | FOLLOW → STOP at 5.4 s (far from the box, no mux latch) → FOLLOW at 32.4 s → … |
 | box ftg (same box), `blocked_action ftg` | **stopped 0.041 m from the box** (FTG's own DEAD_END, then mux STOP), no contact | FOLLOW → STOP 5.4 s → FALLBACK 8.4 s → FTG crept to the box |
 | box avoid (2.2 m corridor, box at 5 m) | passed, box gap 0.294 m | FOLLOW → AVOID → RETURN → FOLLOW |
+
+0.3 / 0.7 m/s: lap and pose lost → LAP with no stop at both (pose lost: FALLBACK at 12.4 s, back after the fault);
+box wait → STOP far from the box, goes on after the box is taken away, LAP at both; box avoid → passed, box gap
+0.242 m (0.3) / 0.349 m (0.7); box ftg → FTG's DEAD_END 0.599 m (0.3) / 0.279 m (0.7) from the box. 0 contacts in
+15 / 15. The 13:50 change (below) left the 0.5 m/s rows identical (re-run).
 
 Before the 12:20 fix the pose-lost row ended in a mux STOP at the handover (zero command with straight wheels in a
 bend); after the fix it runs through. **`blocked_action ftg` is not safe enough** (4 cm): the default stays `stop`

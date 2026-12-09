@@ -66,7 +66,7 @@ def main():
             self.state, self.t0 = None, time.monotonic()
             self.log = open(g('log_csv'), 'w') if g('log_csv') else None
             if self.log:
-                self.log.write('t,state,source,planner,speed,steer,pose_reason,offset\n')
+                self.log.write('t,state,source,used,planner,planner_reason,speed,steer,pose_reason,offset\n')
             self.create_timer(0.05, self.tick)
             self.create_timer(0.02, self.tick_tf)
             self.get_logger().warn('SIMULATION ONLY car_contract_shim: AUTO_ACTIVE status, /exploration/drive -> /drive '
@@ -87,13 +87,14 @@ def main():
                 return
             t = time.monotonic() - self.t0
             if st.get('state') != self.state:
-                self.get_logger().warn('t %.2f s: state %s -> %s (source %s, planner %s, pose %s)' % (
-                    t, self.state, st.get('state'), st.get('source'), st.get('planner'), st.get('pose_reason')))
+                self.get_logger().warn('t %.2f s: state %s -> %s (source %s, planner %s / %s, pose %s)' % (
+                    t, self.state, st.get('state'), st.get('source'), st.get('planner'), st.get('planner_reason'),
+                    st.get('pose_reason')))
                 self.state = st.get('state')
             if self.log:
-                self.log.write('%.3f,%s,%s,%s,%s,%s,%s,%s\n' % (t, st.get('state'), st.get('source'), st.get('planner'),
-                                                               st.get('speed'), st.get('steer'), st.get('pose_reason'),
-                                                               st.get('offset')))
+                self.log.write('%.3f,%s,%s,%s,%s,%s,%s,%s,%s,%s\n' % (
+                    t, st.get('state'), st.get('source'), st.get('used'), st.get('planner'), st.get('planner_reason'),
+                    st.get('speed'), st.get('steer'), st.get('pose_reason'), st.get('offset')))
 
         def tick(self):
             g = self.g

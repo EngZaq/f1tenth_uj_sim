@@ -139,8 +139,13 @@ class PlanDriver:
         if not out['publish']:
             return dict(stop, publish=False, state='STOP', reason=out['reason'], s=s0, d=d0)
         steer, sel, g, checks = self.select(scan, out['speed'] if out['speed'] > 0 else p.speed_mps, out['steer'])
-        if sel == 'DEAD_END' and active and self.latch is None:
+        if sel == 'DEAD_END' and active and self.latch is None and p.latch_blocked:
             self.latch = 'DEAD_END'
+        if sel == 'DEAD_END' and not p.latch_blocked:
+            # inside the behaviour driver: no latch here; the FSM stops and waits like BLOCKED (Gym S9, 9 Dec:
+            # a latched planner left the FSM in STOP for good)
+            return dict(stop, steer=float(steer), state='BLOCKED', reason='DEAD_END', selection=sel,
+                        guard=g.get('reason'), offset=res.offset, s=s0, d=d0, n_obs=int(os_.size))
         speed = 0.0 if (self.latch or not active) else out['speed']
         return dict(publish=True, speed=speed, steer=float(steer), latch=self.latch, selection=sel,
                     guard=g.get('reason'), state='STOP' if self.latch else state, reason=self.latch,

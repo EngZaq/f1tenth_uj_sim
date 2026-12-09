@@ -24,6 +24,8 @@ class FakePlanner:
         if pose is None:
             return dict(publish=False, reason='NO_POSE', speed=0.0, steer=0.0, latch=None, state='STOP')
         st = self.script(now)
+        if st == 'XTE':
+            return dict(publish=False, reason='XTE_TOO_LARGE', speed=0.0, steer=0.0, latch=None, state='STOP')
         if st == 'BLOCKED':
             return dict(publish=True, speed=0.0, steer=0.0, latch=None, state='BLOCKED', reason='BLOCKED', d=0.0)
         return dict(publish=True, speed=0.5, steer=0.1, latch=None, state=st, offset=0.3 if st == 'AVOID' else 0.0,
@@ -111,6 +113,16 @@ class Behaviour(unittest.TestCase):
         at = dict(run(BehaviorDriver(FakePlanner(blk), FakeFtg(), BehaviorDriverParams(blocked_action='ftg')), 6.0))
         self.assertEqual(at[3.5]['state'], 'STOP')
         self.assertEqual((at[4.5]['state'], at[4.5]['source']), ('FALLBACK', 'ftg'))
+
+    def test_tracker_refusal_hands_over_to_ftg_not_stop(self):
+        """Gym S9 (9 Dec): the team Tracker refused (XTE) and the FSM waited in STOP for ever. Now -> FTG."""
+        xte = lambda t: 'XTE' if 1.0 <= t < 3.0 else 'FOLLOW'   # noqa: E731
+        at = dict(run(BehaviorDriver(FakePlanner(xte), FakeFtg()), 6.0))
+        self.assertEqual((at[1.1]['state'], at[1.1]['used']), ('FOLLOW', 'ftg'))         # bridged, not stopped
+        self.assertEqual((at[1.5]['state'], at[1.5]['source'], at[1.5]['pose_reason']),
+                         ('FALLBACK', 'ftg', 'XTE_TOO_LARGE'))
+        self.assertEqual(at[4.5]['source'], 'planner')                                  # back after 1 s good
+        self.assertTrue(all(o['speed'] > 0 for _, o in run(BehaviorDriver(FakePlanner(xte), FakeFtg()), 6.0)))
 
     def test_scan_too_old_stops(self):
         at = dict(run(BehaviorDriver(FakePlanner(), FakeFtg()), 2.0, scan_age=lambda t: 0.3 if t >= 1.0 else 0.0))
