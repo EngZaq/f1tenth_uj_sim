@@ -1,0 +1,10 @@
+team driver FTG_CORE_SOURCE: EngZaq/f1tenth_uj_sim behavior/ahmad tools/behavior/ftg_core.py sha256 6660e0a76930
+LAP  ftg  v 0.3 delay 0.15  DONE        t   78.1  vmax 0.30  wall 0.139  box   -    reason None  at 23.0 m of 23.0, xy (3.77, 0.02)
+LAP  ftg  v 0.5 delay 0.15  DONE        t   47.4  vmax 0.50  wall 0.141  box   -    reason None  at 23.0 m of 23.0, xy (3.77, -0.01)
+LAP  ftg  v 0.7 delay 0.15  DONE        t   34.4  vmax 0.70  wall 0.156  box   -    reason None  at 23.0 m of 23.0, xy (3.77, 0.01)
+LAP  ftg  v 1.0 delay 0.15  DONE        t   24.9  vmax 1.00  wall 0.120  box   -    reason None  at 23.0 m of 23.0, xy (3.77, -0.00)
+LAP  ftg  v 0.3 delay 0.35  DONE        t   78.4  vmax 0.30  wall 0.142  box   -    reason None  at 23.0 m of 23.0, xy (3.77, 0.03)
+LAP  ftg  v 0.5 delay 0.35  DONE        t   47.7  vmax 0.50  wall 0.132  box   -    reason None  at 23.0 m of 23.0, xy (3.77, 0.01)
+LAP  ftg  v 0.7 delay 0.35  DONE        t   34.8  vmax 0.70  wall 0.124  box   -    reason None  at 23.0 m of 23.0, xy (3.77, 0.04)
+LAP  ftg  v 1.0 delay 0.35  DONE        t   25.6  vmax 1.00  wall 0.069  box   -    reason None  at 23.0 m of 23.0, xy (3.77, 0.00)
+done in 387 s
