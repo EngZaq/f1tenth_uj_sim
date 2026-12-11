@@ -117,17 +117,22 @@ def path_curvature(x, y):
     return k if np.ndim(x) > 1 and x.shape[0] > 1 else k[0]
 
 
-def feasible(cands, kappa_max, margin=0.0):
+def feasible(cands, kappa_max, margin=0.0, kappa_max_right=None):
     """F12b: which candidates the car can steer.
 
     A candidate is feasible if its largest |curvature| <= kappa_max * (1 - margin).
+    kappa_max_right (11 Dec, car: the locks differ, 0.349 left / 0.315 right): when given, kappa_max is the LEFT
+    limit (curvature > 0) and kappa_max_right the right one (curvature < 0).
     Returns (ok (k,) bool, peak (k,) largest |curvature| per candidate).
     """
-    if kappa_max <= 0:
+    if kappa_max <= 0 or (kappa_max_right is not None and kappa_max_right <= 0):
         raise ValueError("kappa_max must be > 0")
     k = np.atleast_2d(path_curvature(cands["x"], cands["y"]))
     peak = np.max(np.abs(k), axis=1)
-    return peak <= kappa_max * (1.0 - margin), peak
+    if kappa_max_right is None:
+        return peak <= kappa_max * (1.0 - margin), peak
+    ok = (k.max(axis=1) <= kappa_max * (1.0 - margin)) & (-k.min(axis=1) <= kappa_max_right * (1.0 - margin))
+    return ok, peak
 
 
 def relevant_obstacles(s, d, r, max_abs_d):
@@ -213,6 +218,8 @@ class PlannerParams:
     w_change: float = 0.5
     w_clear: float = 0.5
     w_length: float = 0.05                     # per m of shift length: prefer the quicker shift
+    kappa_max_left: float = None               # 1/m; set both (car, 11 Dec): per-side limits replace max_steer
+    kappa_max_right: float = None
 
 
 @dataclass
@@ -240,7 +247,9 @@ def plan(path, s0, d0, last_offset, obs_s, obs_d, obs_r, p=PlannerParams(), slop
     obs_r = np.broadcast_to(np.asarray(obs_r, float), obs_s.shape)
     keep = relevant_obstacles(obs_s, obs_d, obs_r, p.max_abs_d) if obs_s.size else np.zeros(0, bool)
     ox, oy = sd_to_xy(path, obs_s[keep], obs_d[keep]) if keep.any() else (np.zeros(0), np.zeros(0))
-    kmax = kappa_max_from_steer(p.max_steer, p.wheelbase)
+    per_side = p.kappa_max_left is not None and p.kappa_max_right is not None
+    kmax = p.kappa_max_left if per_side else kappa_max_from_steer(p.max_steer, p.wheelbase)
+    kright = p.kappa_max_right if per_side else None
     # Hold the offset until `hold` m past the furthest obstacle ahead (within the horizon).
     # A fixed 1 m hold made every offset candidate shift back right at a box 5 m ahead:
     # all candidates hit, the car stopped and never got closer (offline loop, 3 Dec).
@@ -272,7 +281,7 @@ def plan(path, s0, d0, last_offset, obs_s, obs_d, obs_r, p=PlannerParams(), slop
     for L in p.shift_lengths:                    # loop over 3 lengths, not over points
         hold = p.hold if far is None else max(p.hold, far + p.hold - L)
         c = make_candidates(path, s0, d0, p.offsets, L, hold, p.ds, slope0=slope0)
-        ok, _ = feasible(c, kmax, p.feas_margin)
+        ok, _ = feasible(c, kmax, p.feas_margin, kright)
         hit, clr = collides(c, np.atleast_1d(ox), np.atleast_1d(oy), obs_r[keep], p.half_width, marg)
         cst = cost(c["offsets"], last_offset, clr, p.w_offset, p.w_change, p.w_clear) + p.w_length * L
         n_feas += int(ok.sum())
