@@ -41,12 +41,9 @@ class GridMap:
 
 
 def load_map(yaml_file, speck_cells=SPECK_CELLS):
-    meta = {}
-    for line in Path(yaml_file).read_text().splitlines():
-        if ':' in line:
-            k, v = line.split(':', 1)
-            meta[k.strip()] = v.strip()
-    img = np.asarray(Image.open(Path(yaml_file).parent / meta['image']), dtype=float)
+    import yaml
+    meta = yaml.safe_load(Path(yaml_file).read_text())
+    img = np.asarray(Image.open(Path(yaml_file).parent / meta['image']).convert('L'), dtype=float)
     neg = int(meta.get('negate', '0'))
     p = (img / 255.0) if neg else (255.0 - img) / 255.0          # occupancy probability
     occ = p > float(meta.get('occupied_thresh', 0.65))
@@ -58,7 +55,7 @@ def load_map(yaml_file, speck_cells=SPECK_CELLS):
         occ = occ & ~np.isin(lab, small)
         specks = int(small.size)
     res = float(meta['resolution'])
-    ox, oy = [float(v) for v in meta['origin'].strip('[]').split(',')[:2]]
+    ox, oy = float(meta['origin'][0]), float(meta['origin'][1])
     edt = ndimage.distance_transform_edt(~occ) * res
     gm = GridMap(occ, res, ox, oy, edt)
     gm.specks = specks
@@ -68,7 +65,8 @@ def load_map(yaml_file, speck_cells=SPECK_CELLS):
 def load_path_csv(csv_file):
     """Team race path (header x,y,...) -> (x, y)."""
     a = np.genfromtxt(csv_file, delimiter=',', names=True)
-    return np.asarray(a['x'], float), np.asarray(a['y'], float)
+    xs, ys = ('x', 'y') if 'x' in a.dtype.names else ('x_m', 'y_m')      # race path or TUM centerline format
+    return np.asarray(a[xs], float), np.asarray(a[ys], float)
 
 
 def resample_closed(x, y, ds):

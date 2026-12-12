@@ -91,6 +91,15 @@ the v1 GA LOST (TUM 9.86 s vs GA 10.73 s in C) and its lines failed the steering
 ripple; the normals of the driven lap fan in at the R ≈ 0.8 m corners). v2: TUM baseline, GA on the TUM-referenced
 corridor, smoothness term, one scoring function for all lines.
 
+## Gym technical track (12 Dec, `results_gym_technical/`)
+`python3 run_all.py --map ../../maps/uj_technical_loop_v1.yaml --path ../../maps/uj_technical_loop_v1_centerline.csv --max-dev 1.0 --controls 36 --out results_gym_technical`
+35.3 m, track ~1.47 m wide, corridor 0.21–0.64 m after the 0.45 m clearance ("driven lap" in the plots = the
+centerline here). GA vs TUM: A 33.54 / 33.71 s, B 22.37 / 22.47, C 14.94 / 15.06, D 11.67 / 11.80, E 11.19 / 11.24
+(gain 0.4–1.1 %, all 30 runs feasible). Narrow corridor = little room for line choice.
+Closed loop (`results_gym_technical/closed_loop_check.json`): 3 m/s without delay compensation -> XTE stop for both
+lines in C–E; with steer_delay_s 0.25 -> wall clearance 0.15–0.18 m (D), 0.01–0.03 m and XTE stop (E).
+Research plan built on these results: Claude Docs "Research plan: delay-aware GA racing line for F1TENTH UJ".
+
 ## Open
 - Gym runs (G1 plan). Real a_lat (circle test at rising speed): until then C–E are "what if".
 - Track changes every race: time to a line on a new map = TUM ~5 s + GA ~60 s per seed (2 cores).

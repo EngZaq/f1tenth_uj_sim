@@ -56,9 +56,10 @@ _T = None           # original track (driven lap)
 _TT = None          # track re-referenced on the TUM line
 
 
-def _init(map_yaml, path_csv, tum_xy):
-    global _T, _TT
-    _T = build_track(map_yaml, path_csv)
+def _init(map_yaml, path_csv, tum_xy, max_dev, controls):
+    global _T, _TT, M
+    M = controls
+    _T = build_track(map_yaml, path_csv, max_dev=max_dev)
     _TT = track_from_xy(_T.gm, tum_xy[:, 0], tum_xy[:, 1], _T.ds, _T.clear_m, _T.max_dev, anchor=_T.ref)
 
 
@@ -139,8 +140,9 @@ def plots(track, tum_P, res, outdir):
         fig.colorbar(sc, ax=ax, label='planned speed m/s', fraction=0.025)
         ax.set_title(f'{name}: v_max {lim.v_max}, a_lat {lim.a_lat} m/s², accel {lim.a_accel}')
         ax.set_aspect('equal')
-        ax.set_xlim(-5.0, 6.8)
-        ax.set_ylim(-3.9, 0.9)
+        bb = np.vstack([lo, hi])
+        ax.set_xlim(bb[:, 0].min() - 0.5, bb[:, 0].max() + 0.5)
+        ax.set_ylim(bb[:, 1].min() - 0.5, bb[:, 1].max() + 0.5)
         ax.legend(loc='upper right', fontsize=8)
     fig.tight_layout()
     fig.savefig(outdir / 'lines_on_map.png', dpi=110)
@@ -178,16 +180,26 @@ def main():
     ap.add_argument('--seeds', type=int, default=3)
     ap.add_argument('--gens', type=int, default=600)
     ap.add_argument('--quick', action='store_true', help='1 seed, 60 generations (smoke test)')
+    ap.add_argument('--max-dev', type=float, default=0.6, help='max move from the reference lap (m); hall: 0.6 '
+                    '(race_path rule, open map sides); a closed sim track: large, the walls bound the corridor')
+    ap.add_argument('--controls', type=int, default=24, help='GA genes (~1 per metre of track)')
+    ap.add_argument('--scenarios', default='', help='comma list (default all)')
     a = ap.parse_args()
     if a.quick:
         a.seeds, a.gens = 1, 60
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
-    track = build_track(a.map, a.path)
+    global M
+    M = a.controls
+    if a.scenarios:
+        for k in list(SCENARIOS):
+            if k not in a.scenarios.split(','):
+                del SCENARIOS[k]
+    track = build_track(a.map, a.path, max_dev=a.max_dev)
     tum_P, tum_hist = tum_min_curv(track, KAPPA_TUM)
     jobs = [(n, v, s + 1, a.gens) for n in SCENARIOS for v in ('seeded', 'random') for s in range(a.seeds)]
-    with Pool(2, initializer=_init, initargs=(a.map, a.path, tum_P)) as pool:
+    with Pool(2, initializer=_init, initargs=(a.map, a.path, tum_P, a.max_dev, a.controls)) as pool:
         rows = pool.map(_job, jobs, chunksize=1)
     res = {n: dict(ga_all=[]) for n in SCENARIOS}
     for r in rows:
