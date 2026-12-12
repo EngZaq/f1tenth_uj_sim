@@ -30,3 +30,7 @@ ftg:
     wheelbase: 0.33              # m, Gym car; only used by steer_mode pursuit
     pursuit_max_dist: 1.2        # m, only used by steer_mode pursuit
     unknown_ahead_slow: false     # off in the sim (unchanged)
+    wall_push_dist: 0.0       # 12 Dec: two-sided side-wall push, off
+    wall_push_gain: 0.35
+    wall_push_min_deg: 10.0
+    wall_push_max_deg: 100.0
