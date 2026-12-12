@@ -25,6 +25,7 @@ from follow_core import EMPTY_MEMORY, confirm_obstacles, remember_obstacles, spe
 from frenet_core import xy_to_sd  # noqa: E402
 from local_planner_core import PlannerParams, frenet_slope, plan  # noqa: E402
 from obstacle_detector_core import DetectorParams, detect  # noqa: E402
+from map_core import on_map_wall, room_ahead  # noqa: E402
 
 LATCHING = ('BLOCKED', 'DEAD_END')
 
@@ -48,18 +49,34 @@ class PlanDriverParams:
                                     # driver (F16c) sets False and lets its FSM wait / fall back instead
     detector: DetectorParams = field(default_factory=lambda: DetectorParams(max_detect_range=4.0,
                                                                             no_return_is_open=False))
+    # 11 Dec (Moatasem's review of ahmad/behavior + the real bags):
+    kappa_left: float = None        # 1/m, per-side curvature limits (car: 0.85 tan(lock) / wheelbase); both set =
+    kappa_right: float = None       # used instead of max_steer, with feas_margin (car: 0, the 0.85 is the reserve)
+    feas_margin: float = 0.05
+    room: tuple = None              # (left, right) free room per path point (map_core.lane_room); None = lane_half
+    room_ahead_m: float = 5.0       # m of path ahead whose smallest room limits the offsets (longest shift + hold)
+    wall_map: object = None         # map_core.OccGrid; None = no map filter
+    map_tol: float = 0.10           # m, a box within its radius + map_tol of a map wall is that wall
 
     @property
     def max_offset(self):
         return self.lane_half - self.half_width - self.wall_margin
 
 
-def planner_params(p):
-    """PlannerParams for the car: offsets limited to the lane, car steering and wheelbase."""
+def planner_params(p, left=None, right=None):
+    """PlannerParams for the car: offsets limited to the lane, car steering and wheelbase. left / right = free room
+    to the walls (m) on each side of the line; None = lane_half on both sides."""
     base = PlannerParams()
-    offs = tuple(o for o in base.offsets if abs(o) <= p.max_offset + 1e-9)
+    if left is None or right is None:
+        offs = tuple(o for o in base.offsets if abs(o) <= p.max_offset + 1e-9)
+        reach = max(p.lane_half, 0.1)
+    else:
+        lo, hi = -(right - p.half_width - p.wall_margin), left - p.half_width - p.wall_margin
+        offs = tuple(o for o in base.offsets if o == 0.0 or lo - 1e-9 <= o <= hi + 1e-9)
+        reach = max(left, right, 0.1)
     return PlannerParams(offsets=offs, max_steer=p.max_steer, wheelbase=p.wheelbase, half_width=p.half_width,
-                         margin=p.margin, max_abs_d=max(p.lane_half, 0.1))
+                         margin=p.margin, max_abs_d=reach, feas_margin=p.feas_margin,
+                         kappa_max_left=p.kappa_left, kappa_max_right=p.kappa_right)
 
 
 def scan_boxes_to_map(scan, pose, p):
@@ -90,10 +107,17 @@ class PlanDriver:
         self.prev_plan = (np.zeros(0), np.zeros(0))
         self.last_offset = 0.0
         self.latch = None
+        self.n_on_wall = 0            # boxes dropped by the map filter in the last scan
 
     # -------------------------------------------------------------- boxes
     def update_boxes(self, scan, pose_at_scan, now):
         mx, my, mr = scan_boxes_to_map(scan, pose_at_scan, self.p)
+        if self.p.wall_map is not None and mx.size:
+            wall = on_map_wall(self.p.wall_map, mx, my, mr - self.p.inflate, self.p.map_tol)
+            self.n_on_wall = int(wall.sum())
+            mx, my, mr = mx[~wall], my[~wall], mr[~wall]
+        else:
+            self.n_on_wall = 0
         ok = confirm_obstacles(*self.prev_xy, mx, my, self.p.confirm_tol)
         self.prev_xy = (mx, my)
         self.mem = remember_obstacles(self.mem, mx[ok], my[ok], mr[ok], now, self.p.memory_s, self.p.confirm_tol)
@@ -119,9 +143,11 @@ class PlanDriver:
         slope_car = frenet_slope(self.path, s0, yaw)
         d_start, slope, stitched = stitch_start(*self.prev_plan, s0, d0, slope_car, self.path.length,
                                                 self.path.closed, p.stitch_tol)
-        res = plan(self.path, s0, d_start, self.last_offset, os_, od, orr, self.pp, slope0=slope)
+        pp = self.pp if p.room is None else planner_params(p, *room_ahead(self.path, p.room[0], p.room[1], s0,
+                                                                          p.room_ahead_m))
+        res = plan(self.path, s0, d_start, self.last_offset, os_, od, orr, pp, slope0=slope)
         if res.index < 0 and stitched:
-            res = plan(self.path, s0, d0, self.last_offset, os_, od, orr, self.pp, slope0=slope_car)
+            res = plan(self.path, s0, d0, self.last_offset, os_, od, orr, pp, slope0=slope_car)
         if res.index < 0:
             self.prev_plan = (np.zeros(0), np.zeros(0))
             if active and self.latch is None and p.latch_blocked:
