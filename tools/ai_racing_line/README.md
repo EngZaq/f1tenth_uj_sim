@@ -100,6 +100,27 @@ Closed loop (`results_gym_technical/closed_loop_check.json`): 3 m/s without dela
 lines in C–E; with steer_delay_s 0.25 -> wall clearance 0.15–0.18 m (D), 0.01–0.03 m and XTE stop (E).
 Research plan built on these results: Claude Docs "Research plan: delay-aware GA racing line for F1TENTH UJ".
 
+## Delay-aware GA (13 Dec, `dga.py`, `results_dga/`) — research plan E3
+Fitness = closed-loop flying lap of our PP copy driving the line on a kinematic car with the measured 0.26 s
+delay (`cl_sim.c`, C port of closed_loop_check, identical results); constraints add closed-loop XTE <= 0.30 m and
+clearance >= 0.25 m. 3 seeded + 3 random runs, pop 60, 200 generations (still improving at 200: more helps).
+3 m/s (scenario C), PP params v_max 3, a_lat 1.5, accel 1.5, brake 1.5; closed-loop lap / max XTE:
+
+| Track, PP compensation | TUM | GA open loop | **Delay-aware GA** |
+|---|---|---|---|
+| technical, none (car default) | 15.90 s, XTE 0.41 -> **PP stops** | 16.08 s, XTE 0.48 -> **PP stops** | **15.68 s, XTE 0.29, drivable** |
+| technical, steer_delay_s 0.25 | 15.25 s, 0.18 | 15.08 s, 0.18 | 15.13 s, 0.19 |
+| hall, none | 10.05 s, XTE 0.33 (over 0.30) | 9.73 s, XTE 0.39 (over 0.30) | **9.90 s, XTE 0.24, drivable** |
+| hall, steer_delay_s 0.25 | 9.88 s, 0.06 | 9.35 s, 0.07 | 9.38 s, 0.06 |
+
+Reading: without delay compensation only the delay-aware line is drivable at 3 m/s (H3 supported); with Moatasem's
+compensation the open-loop GA line is already as good (the delay-aware fitness adds nothing there).
+Exported lines: `results_dga/dga_line_<track>_C_delay26_comp<00|25>.csv` (team format), driven by the Gym suite.
+
+## One-command Gym suite (13 Dec) — see RUN_TOMORROW.md
+`gym/run_gym_suite.py` (15 runs, auto-stop, results table), `gym/compare_runs.py`, `tests/test_gym_tools.py`
+(offline tests with a fake rclpy: logger laps / stall / collisions, relay delay, compare, suite CLI).
+
 ## Open
 - Gym runs (G1 plan). Real a_lat (circle test at rising speed): until then C–E are "what if".
 - Track changes every race: time to a line on a new map = TUM ~5 s + GA ~60 s per seed (2 cores).

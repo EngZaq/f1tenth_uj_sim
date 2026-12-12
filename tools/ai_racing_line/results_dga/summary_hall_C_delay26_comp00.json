@@ -1,0 +1,154 @@
+{
+ "track": "hall",
+ "scenario": "C_3mps_lat1p5",
+ "delay_s": 0.26,
+ "pp_steer_delay_s": 0.0,
+ "pp": {
+  "v_max": 3.0,
+  "a_lat": 1.5,
+  "a_accel": 1.5,
+  "a_brake": 1.5
+ },
+ "constraints": {
+  "xte_max_m": 0.3,
+  "clearance_min_m": 0.25
+ },
+ "ga": {
+  "pop": 60,
+  "gens": 200
+ },
+ "lines": {
+  "driven / centerline": {
+   "planned_lap_s": 11.421,
+   "closed_loop_lap_s": 11.675,
+   "xte_max_m": 0.299,
+   "clearance_min_m": 0.358,
+   "pp_would_stop": false,
+   "open_loop_feasible": false,
+   "drivable": false,
+   "steer_use_pct": 137.6,
+   "ripple": 157.4
+  },
+  "TUM min curvature": {
+   "planned_lap_s": 9.857,
+   "closed_loop_lap_s": 10.05,
+   "xte_max_m": 0.328,
+   "clearance_min_m": 0.397,
+   "pp_would_stop": false,
+   "open_loop_feasible": true,
+   "drivable": false,
+   "steer_use_pct": 77.8,
+   "ripple": 0.71
+  },
+  "GA open loop (v2)": {
+   "planned_lap_s": 9.436,
+   "closed_loop_lap_s": 9.725,
+   "xte_max_m": 0.392,
+   "clearance_min_m": 0.426,
+   "pp_would_stop": false,
+   "open_loop_feasible": true,
+   "drivable": false,
+   "steer_use_pct": 96.2,
+   "ripple": 1.59
+  },
+  "delay-aware GA (best)": {
+   "planned_lap_s": 9.778,
+   "closed_loop_lap_s": 9.9,
+   "xte_max_m": 0.236,
+   "clearance_min_m": 0.571,
+   "pp_would_stop": false,
+   "open_loop_feasible": true,
+   "drivable": true,
+   "steer_use_pct": 88.7,
+   "ripple": 0.93
+  }
+ },
+ "best_variant": "seeded",
+ "best_seed": 1,
+ "runs": [
+  {
+   "seed": 1,
+   "variant": "seeded",
+   "planned_lap_s": 9.778,
+   "closed_loop_lap_s": 9.9,
+   "xte_max_m": 0.236,
+   "clearance_min_m": 0.571,
+   "pp_would_stop": false,
+   "open_loop_feasible": true,
+   "drivable": true,
+   "steer_use_pct": 88.7,
+   "ripple": 0.93
+  },
+  {
+   "seed": 2,
+   "variant": "seeded",
+   "planned_lap_s": 9.933,
+   "closed_loop_lap_s": 10.05,
+   "xte_max_m": 0.177,
+   "clearance_min_m": 0.708,
+   "pp_would_stop": false,
+   "open_loop_feasible": true,
+   "drivable": true,
+   "steer_use_pct": 88.3,
+   "ripple": 1.36
+  },
+  {
+   "seed": 3,
+   "variant": "seeded",
+   "planned_lap_s": 9.871,
+   "closed_loop_lap_s": 10.0,
+   "xte_max_m": 0.215,
+   "clearance_min_m": 0.587,
+   "pp_would_stop": false,
+   "open_loop_feasible": true,
+   "drivable": true,
+   "steer_use_pct": 95.0,
+   "ripple": 1.33
+  },
+  {
+   "seed": 1,
+   "variant": "random",
+   "planned_lap_s": 10.051,
+   "closed_loop_lap_s": 10.2,
+   "xte_max_m": 0.131,
+   "clearance_min_m": 0.56,
+   "pp_would_stop": false,
+   "open_loop_feasible": true,
+   "drivable": true,
+   "steer_use_pct": 88.2,
+   "ripple": 1.3
+  },
+  {
+   "seed": 2,
+   "variant": "random",
+   "planned_lap_s": 10.138,
+   "closed_loop_lap_s": 10.325,
+   "xte_max_m": 0.189,
+   "clearance_min_m": 0.496,
+   "pp_would_stop": false,
+   "open_loop_feasible": true,
+   "drivable": true,
+   "steer_use_pct": 93.6,
+   "ripple": 1.66
+  },
+  {
+   "seed": 3,
+   "variant": "random",
+   "planned_lap_s": 10.279,
+   "closed_loop_lap_s": 10.475,
+   "xte_max_m": 0.183,
+   "clearance_min_m": 0.508,
+   "pp_would_stop": false,
+   "open_loop_feasible": true,
+   "drivable": true,
+   "steer_use_pct": 88.1,
+   "ripple": 1.48
+  }
+ ],
+ "export": {
+  "lap_export": 9.778,
+  "points": 434,
+  "length_m": 21.718
+ },
+ "runtime_s": 76.8
+}
