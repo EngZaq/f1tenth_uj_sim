@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""Track model for the GA racing line (AI course project). NumPy / SciPy only, no ROS.
+
+Input: a saved map (map_server YAML + PGM) and a reference lap in the team race-path format
+(x,y,yaw,s,curvature[,...], from race_path.py). Output: a Track with
+  ref   (n, 2) reference points, uniform spacing ds, closed loop (first point not repeated)
+  nrm   (n, 2) unit LEFT normals
+  lo/hi (n,)   allowed sideways offset along the normal [m] (+ = left), from the wall clearance
+               (>= clear_m to the nearest occupied cell, specks removed) and <= max_dev from the reference
+  clear(x, y)  distance to the nearest occupied cell [m]
+
+Same rules as the team's race_path.py --method fit: specks (occupied blobs <= 8 cells) are ignored, the line keeps
+clear_m (0.45) from walls and stays within max_dev (0.6) of the driven lap. A point with no clear offset keeps a
+zero-width corridor at its best offset (race_path: "blocked points stay on the driven lap").
+"""
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+from scipy.interpolate import CubicSpline
+
+SPECK_CELLS = 8
+
+
+@dataclass
+class GridMap:
+    occ: np.ndarray        # bool, rows top -> bottom (PGM order)
+    res: float
+    ox: float
+    oy: float
+    edt: np.ndarray        # distance to nearest occupied cell [m], same shape
+
+    def clear(self, x, y):
+        """Distance [m] to the nearest occupied cell at world points (bilinear)."""
+        h = self.occ.shape[0]
+        col = (np.asarray(x) - self.ox) / self.res - 0.5
+        row = (h - 1) - ((np.asarray(y) - self.oy) / self.res - 0.5)
+        return ndimage.map_coordinates(self.edt, [row, col], order=1, mode='nearest')
+
+
+def load_map(yaml_file, speck_cells=SPECK_CELLS):
+    meta = {}
+    for line in Path(yaml_file).read_text().splitlines():
+        if ':' in line:
+            k, v = line.split(':', 1)
+            meta[k.strip()] = v.strip()
+    img = np.asarray(Image.open(Path(yaml_file).parent / meta['image']), dtype=float)
+    neg = int(meta.get('negate', '0'))
+    p = (img / 255.0) if neg else (255.0 - img) / 255.0          # occupancy probability
+    occ = p > float(meta.get('occupied_thresh', 0.65))
+    specks = 0
+    if speck_cells > 0:
+        lab, n = ndimage.label(occ, structure=np.ones((3, 3), int))
+        sizes = np.bincount(lab.ravel(), minlength=n + 1)
+        small = np.nonzero((sizes <= speck_cells) & (np.arange(n + 1) > 0))[0]
+        occ = occ & ~np.isin(lab, small)
+        specks = int(small.size)
+    res = float(meta['resolution'])
+    ox, oy = [float(v) for v in meta['origin'].strip('[]').split(',')[:2]]
+    edt = ndimage.distance_transform_edt(~occ) * res
+    gm = GridMap(occ, res, ox, oy, edt)
+    gm.specks = specks
+    return gm
+
+
+def load_path_csv(csv_file):
+    """Team race path (header x,y,...) -> (x, y)."""
+    a = np.genfromtxt(csv_file, delimiter=',', names=True)
+    return np.asarray(a['x'], float), np.asarray(a['y'], float)
+
+
+def resample_closed(x, y, ds):
+    """Closed polyline -> periodic spline -> uniform spacing ds (last point not repeated)."""
+    P = np.column_stack([x, y])
+    if np.hypot(*(P[0] - P[-1])) < 1e-9:
+        P = P[:-1]
+    P = np.vstack([P, P[:1]])
+    t = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(P, axis=0).T))])
+    cs = CubicSpline(t, P, bc_type='periodic')
+    # arc length of the spline itself (fine sampling), then uniform
+    tf = np.linspace(0, t[-1], 20 * len(t))
+    pf = cs(tf)
+    sf = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(pf, axis=0).T))])
+    L = sf[-1]
+    n = int(round(L / ds))
+    s = np.arange(n) * (L / n)
+    return cs(np.interp(s, sf, tf)), L
+
+
+@dataclass
+class Track:
+    ref: np.ndarray
+    nrm: np.ndarray
+    lo: np.ndarray
+    hi: np.ndarray
+    length: float
+    ds: float
+    gm: GridMap
+    clear_m: float
+    max_dev: float
+    blocked: np.ndarray    # bool: no clear offset at this point
+
+    @property
+    def n(self):
+        return self.ref.shape[0]
+
+
+def build_track(map_yaml, path_csv, ds=0.05, clear_m=0.45, max_dev=0.6, step=0.01, speck_cells=SPECK_CELLS):
+    gm = load_map(map_yaml, speck_cells)
+    x, y = load_path_csv(path_csv)
+    ref, L = resample_closed(x, y, ds)
+    tan = np.roll(ref, -1, axis=0) - np.roll(ref, 1, axis=0)
+    tan /= np.linalg.norm(tan, axis=1, keepdims=True)
+    nrm = np.column_stack([-tan[:, 1], tan[:, 0]])                    # left
+    offs = np.arange(-max_dev, max_dev + step / 2, step)
+    X = ref[:, None, 0] + offs[None, :] * nrm[:, None, 0]
+    Y = ref[:, None, 1] + offs[None, :] * nrm[:, None, 1]
+    C = gm.clear(X.ravel(), Y.ravel()).reshape(X.shape)
+    ok = C >= clear_m
+    lo, hi = np.zeros(len(ref)), np.zeros(len(ref))
+    blocked = np.zeros(len(ref), bool)
+    j0 = int(np.argmin(np.abs(offs)))
+    for i in range(len(ref)):
+        if not ok[i].any():
+            blocked[i] = True
+            lo[i] = hi[i] = offs[int(np.argmax(C[i]))]
+            continue
+        # the clear interval that contains 0, else the clear interval nearest to 0
+        idx = np.flatnonzero(ok[i])
+        k = idx[np.argmin(np.abs(idx - j0))]
+        a = k
+        while a - 1 >= 0 and ok[i, a - 1]:
+            a -= 1
+        b = k
+        while b + 1 < len(offs) and ok[i, b + 1]:
+            b += 1
+        lo[i], hi[i] = offs[a], offs[b]
+    return Track(ref, nrm, lo, hi, L, L / len(ref), gm, clear_m, max_dev, blocked)

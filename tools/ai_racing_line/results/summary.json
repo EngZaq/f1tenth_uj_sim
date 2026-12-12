@@ -1,0 +1,356 @@
+{
+ "map": "/home/claude/repo/reference/real_car/maps_20261210/map_clean.yaml",
+ "path": "/home/claude/repo/reference/real_car/maps_20261210/path_20261210.csv",
+ "track_length_m": 23.359,
+ "corridor": {
+  "clear_m": 0.45,
+  "max_dev_m": 0.6,
+  "width_min": 0.66,
+  "width_mean": 1.124,
+  "specks_removed": 20
+ },
+ "ga": {
+  "controls": 24,
+  "pop": 100,
+  "gens": 800,
+  "seeds": 3
+ },
+ "runtime_s": 586.8,
+ "scenarios": {
+  "A_car_today": {
+   "limits": {
+    "v_max": 1.0,
+    "a_lat": 1.5,
+    "a_accel": 0.5,
+    "a_brake": 1.0,
+    "a_brake_slope": 0.0,
+    "k_left": 1.1897,
+    "k_right": 1.0653
+   },
+   "ref": {
+    "lap_s": 23.358,
+    "feasible": false,
+    "length_m": 23.358,
+    "v_mean": 1.0,
+    "v_peak": 1.0,
+    "steer_use_pct_of_85pct_lock": 137.6
+   },
+   "shortest": {
+    "lap_s": 23.173,
+    "feasible": true,
+    "length_m": 23.173,
+    "v_mean": 1.0,
+    "v_peak": 1.0,
+    "steer_use_pct_of_85pct_lock": 100.0
+   },
+   "mincurv": {
+    "lap_s": 24.714,
+    "feasible": true,
+    "length_m": 24.714,
+    "v_mean": 1.0,
+    "v_peak": 1.0,
+    "steer_use_pct_of_85pct_lock": 95.8
+   },
+   "ga_best": {
+    "lap_s": 22.174,
+    "feasible": true,
+    "length_m": 22.174,
+    "v_mean": 1.0,
+    "v_peak": 1.0,
+    "steer_use_pct_of_85pct_lock": 99.9
+   },
+   "ga_seeds_lap": [
+    22.209,
+    22.189,
+    22.174
+   ],
+   "ga_mean_lap": 22.191,
+   "ga_secs": [
+    62,
+    63,
+    62
+   ],
+   "gain_vs_mincurv_pct": 10.28,
+   "export_ga": {
+    "lap_export": 22.174,
+    "clearance_min_m": 0.72,
+    "points": 443,
+    "length_m": 22.174
+   },
+   "export_mincurv": {
+    "lap_export": 24.714,
+    "clearance_min_m": 0.463,
+    "points": 494,
+    "length_m": 24.714
+   }
+  },
+  "B_cap_1p5": {
+   "limits": {
+    "v_max": 1.5,
+    "a_lat": 1.5,
+    "a_accel": 0.5,
+    "a_brake": 0.43,
+    "a_brake_slope": 0.73,
+    "k_left": 1.1897,
+    "k_right": 1.0653
+   },
+   "ref": {
+    "lap_s": 16.145,
+    "feasible": false,
+    "length_m": 23.358,
+    "v_mean": 1.447,
+    "v_peak": 1.5,
+    "steer_use_pct_of_85pct_lock": 137.6
+   },
+   "shortest": {
+    "lap_s": 16.234,
+    "feasible": true,
+    "length_m": 23.173,
+    "v_mean": 1.427,
+    "v_peak": 1.5,
+    "steer_use_pct_of_85pct_lock": 100.0
+   },
+   "mincurv": {
+    "lap_s": 16.606,
+    "feasible": true,
+    "length_m": 24.714,
+    "v_mean": 1.488,
+    "v_peak": 1.5,
+    "steer_use_pct_of_85pct_lock": 95.8
+   },
+   "ga_best": {
+    "lap_s": 15.407,
+    "feasible": true,
+    "length_m": 22.326,
+    "v_mean": 1.449,
+    "v_peak": 1.5,
+    "steer_use_pct_of_85pct_lock": 100.0
+   },
+   "ga_seeds_lap": [
+    15.421,
+    15.422,
+    15.407
+   ],
+   "ga_mean_lap": 15.416,
+   "ga_secs": [
+    75,
+    75,
+    76
+   ],
+   "gain_vs_mincurv_pct": 7.22,
+   "export_ga": {
+    "lap_export": 15.354,
+    "clearance_min_m": 0.686,
+    "points": 447,
+    "length_m": 22.327
+   },
+   "export_mincurv": {
+    "lap_export": 16.596,
+    "clearance_min_m": 0.463,
+    "points": 494,
+    "length_m": 24.714
+   }
+  },
+  "C_3mps_lat1p5": {
+   "limits": {
+    "v_max": 3.0,
+    "a_lat": 1.5,
+    "a_accel": 1.5,
+    "a_brake": 0.89,
+    "a_brake_slope": 0.68,
+    "k_left": 1.1897,
+    "k_right": 1.0653
+   },
+   "ref": {
+    "lap_s": 11.421,
+    "feasible": false,
+    "length_m": 23.358,
+    "v_mean": 2.045,
+    "v_peak": 3.0,
+    "steer_use_pct_of_85pct_lock": 137.6
+   },
+   "shortest": {
+    "lap_s": 13.899,
+    "feasible": true,
+    "length_m": 23.173,
+    "v_mean": 1.667,
+    "v_peak": 2.518,
+    "steer_use_pct_of_85pct_lock": 100.0
+   },
+   "mincurv": {
+    "lap_s": 11.758,
+    "feasible": true,
+    "length_m": 24.714,
+    "v_mean": 2.102,
+    "v_peak": 3.0,
+    "steer_use_pct_of_85pct_lock": 95.8
+   },
+   "ga_best": {
+    "lap_s": 10.735,
+    "feasible": true,
+    "length_m": 22.642,
+    "v_mean": 2.109,
+    "v_peak": 3.0,
+    "steer_use_pct_of_85pct_lock": 99.7
+   },
+   "ga_seeds_lap": [
+    10.772,
+    10.735,
+    10.817
+   ],
+   "ga_mean_lap": 10.774,
+   "ga_secs": [
+    73,
+    74,
+    74
+   ],
+   "gain_vs_mincurv_pct": 8.7,
+   "export_ga": {
+    "lap_export": 10.581,
+    "clearance_min_m": 0.603,
+    "points": 453,
+    "length_m": 22.642
+   },
+   "export_mincurv": {
+    "lap_export": 11.601,
+    "clearance_min_m": 0.463,
+    "points": 494,
+    "length_m": 24.714
+   }
+  },
+  "D_3mps_lat3": {
+   "limits": {
+    "v_max": 3.0,
+    "a_lat": 3.0,
+    "a_accel": 1.5,
+    "a_brake": 0.89,
+    "a_brake_slope": 0.68,
+    "k_left": 1.1897,
+    "k_right": 1.0653
+   },
+   "ref": {
+    "lap_s": 9.165,
+    "feasible": false,
+    "length_m": 23.358,
+    "v_mean": 2.549,
+    "v_peak": 3.0,
+    "steer_use_pct_of_85pct_lock": 137.6
+   },
+   "shortest": {
+    "lap_s": 10.364,
+    "feasible": true,
+    "length_m": 23.173,
+    "v_mean": 2.236,
+    "v_peak": 3.0,
+    "steer_use_pct_of_85pct_lock": 100.0
+   },
+   "mincurv": {
+    "lap_s": 9.313,
+    "feasible": true,
+    "length_m": 24.714,
+    "v_mean": 2.654,
+    "v_peak": 3.0,
+    "steer_use_pct_of_85pct_lock": 95.8
+   },
+   "ga_best": {
+    "lap_s": 8.841,
+    "feasible": true,
+    "length_m": 22.762,
+    "v_mean": 2.575,
+    "v_peak": 3.0,
+    "steer_use_pct_of_85pct_lock": 100.0
+   },
+   "ga_seeds_lap": [
+    8.858,
+    8.841,
+    8.9
+   ],
+   "ga_mean_lap": 8.866,
+   "ga_secs": [
+    74,
+    73,
+    73
+   ],
+   "gain_vs_mincurv_pct": 5.07,
+   "export_ga": {
+    "lap_export": 8.773,
+    "clearance_min_m": 0.524,
+    "points": 455,
+    "length_m": 22.762
+   },
+   "export_mincurv": {
+    "lap_export": 9.264,
+    "clearance_min_m": 0.463,
+    "points": 494,
+    "length_m": 24.714
+   }
+  },
+  "E_3mps_lat5": {
+   "limits": {
+    "v_max": 3.0,
+    "a_lat": 5.0,
+    "a_accel": 1.5,
+    "a_brake": 0.89,
+    "a_brake_slope": 0.68,
+    "k_left": 1.1897,
+    "k_right": 1.0653
+   },
+   "ref": {
+    "lap_s": 8.334,
+    "feasible": false,
+    "length_m": 23.358,
+    "v_mean": 2.803,
+    "v_peak": 3.0,
+    "steer_use_pct_of_85pct_lock": 137.6
+   },
+   "shortest": {
+    "lap_s": 8.639,
+    "feasible": true,
+    "length_m": 23.173,
+    "v_mean": 2.682,
+    "v_peak": 3.0,
+    "steer_use_pct_of_85pct_lock": 100.0
+   },
+   "mincurv": {
+    "lap_s": 8.422,
+    "feasible": true,
+    "length_m": 24.714,
+    "v_mean": 2.934,
+    "v_peak": 3.0,
+    "steer_use_pct_of_85pct_lock": 95.8
+   },
+   "ga_best": {
+    "lap_s": 7.977,
+    "feasible": true,
+    "length_m": 22.422,
+    "v_mean": 2.811,
+    "v_peak": 3.0,
+    "steer_use_pct_of_85pct_lock": 99.9
+   },
+   "ga_seeds_lap": [
+    7.979,
+    7.977,
+    7.981
+   ],
+   "ga_mean_lap": 7.979,
+   "ga_secs": [
+    74,
+    75,
+    73
+   ],
+   "gain_vs_mincurv_pct": 5.28,
+   "export_ga": {
+    "lap_export": 7.907,
+    "clearance_min_m": 0.641,
+    "points": 448,
+    "length_m": 22.422
+   },
+   "export_mincurv": {
+    "lap_export": 8.41,
+    "clearance_min_m": 0.463,
+    "points": 494,
+    "length_m": 24.714
+   }
+  }
+ }
+}
