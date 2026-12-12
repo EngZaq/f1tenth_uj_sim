@@ -44,19 +44,28 @@ def main():
     small = np.nonzero((sizes <= a.speck_cells) & (np.arange(n + 1) > 0))[0]
     img[np.isin(lab, small)] = 254
     stem = out / a.name
-    Image.fromarray(img).save(str(stem) + '.pgm')
-    meta['image'] = stem.name + '.pgm'
+    # Same convention as tools/behavior/make_box_map.py (works with this Gym, S9):
+    #   <name>.png + <name>.yaml (ROS map format, keeps 'mode', for map_server / Foxglove)
+    #   <name>_map.yaml          (the Gym's track loader rejects 'mode')
+    #   <name>_centerline.csv    (optional; copied when the source map has one)
+    Image.fromarray(img).save(str(stem) + '.png')
+    meta['image'] = stem.name + '.png'
     Path(str(stem) + '.yaml').write_text(yaml.safe_dump(meta, sort_keys=False))
+    gym_meta = {k: v for k, v in meta.items() if k != 'mode'}
+    Path(str(stem) + '_map.yaml').write_text(yaml.safe_dump(gym_meta, sort_keys=False))
+    cl = src.with_name(src.stem + '_centerline.csv')
+    if cl.exists():
+        Path(str(stem) + '_centerline.csv').write_text(cl.read_text())
     line = np.genfromtxt(a.line, delimiter=',', names=True)
     sx, sy, sth = float(line['x'][0]), float(line['y'][0]), float(line['yaw'][0])
     cfg = yaml.safe_load(Path(a.base_cfg).read_text())
     p = cfg['bridge']['ros__parameters']
     p['map_path'] = str(stem)
-    p['map_img_ext'] = '.pgm'
+    p['map_img_ext'] = '.png'
     p['sx'], p['sy'], p['stheta'] = round(sx, 4), round(sy, 4), round(sth, 5)
     cfg_out = out / f'sim_{a.name}.yaml'
     cfg_out.write_text(yaml.safe_dump(cfg, sort_keys=False))
-    print(f'map {stem}.pgm ({len(small)} specks removed); start ({sx:.3f}, {sy:.3f}, {math.degrees(sth):.1f} deg)')
+    print(f'map {stem}.png ({len(small)} specks removed); start ({sx:.3f}, {sy:.3f}, {math.degrees(sth):.1f} deg)')
     print(f'config {cfg_out}')
 
 
