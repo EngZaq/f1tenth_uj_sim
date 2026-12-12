@@ -74,16 +74,18 @@ def _smooth_random(rng, m, modes=4):
     return lo + f * (hi - lo)
 
 
-def run_ga(track, lim, p=GAParams(), m=40, log=None):
+def run_ga(track, lim, p=GAParams(), m=40, log=None, w_ripple=0.0, k_margin=1.0, seed_offsets=None):
+    """seed_offsets: offsets (n,) of a line to put in the first population (e.g. the TUM line = 0 when the track
+    is re-referenced on it); None = the track's own reference (when p.seed_with_ref)."""
     rng = np.random.default_rng(p.seed)
     dec = Decoder(track, m)
 
     def fit(g):
-        return evaluate(track, dec.offsets(g), lim)['cost']
+        return evaluate(track, dec.offsets(g), lim, w_ripple=w_ripple, k_margin=k_margin)['cost']
 
     pop = [_smooth_random(rng, m) if i % 2 else rng.uniform(0, 1, m) for i in range(p.pop)]
     if p.seed_with_ref:
-        pop[0] = dec.genes_from_offsets(np.zeros(track.n))
+        pop[0] = dec.genes_from_offsets(np.zeros(track.n) if seed_offsets is None else seed_offsets)
     pop = np.array(pop)
     f = np.array([fit(g) for g in pop])
     hist = []

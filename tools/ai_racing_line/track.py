@@ -110,15 +110,30 @@ class Track:
 def build_track(map_yaml, path_csv, ds=0.05, clear_m=0.45, max_dev=0.6, step=0.01, speck_cells=SPECK_CELLS):
     gm = load_map(map_yaml, speck_cells)
     x, y = load_path_csv(path_csv)
+    return track_from_xy(gm, x, y, ds, clear_m, max_dev, step)
+
+
+def dev_from(anchor, X, Y):
+    """Distance of points to the closed anchor polyline (dense, 0.05 m): nearest-vertex distance."""
+    from scipy.spatial import cKDTree
+    return cKDTree(anchor).query(np.column_stack([np.ravel(X), np.ravel(Y)]))[0].reshape(np.shape(X))
+
+
+def track_from_xy(gm, x, y, ds=0.05, clear_m=0.45, max_dev=0.6, step=0.01, anchor=None):
+    """anchor (m, 2): the driven lap. None = the reference itself (offset <= max_dev); otherwise the max-move rule
+    is checked as the distance to the anchor, so a re-referenced track keeps the ORIGINAL corridor."""
     ref, L = resample_closed(x, y, ds)
     tan = np.roll(ref, -1, axis=0) - np.roll(ref, 1, axis=0)
     tan /= np.linalg.norm(tan, axis=1, keepdims=True)
     nrm = np.column_stack([-tan[:, 1], tan[:, 0]])                    # left
-    offs = np.arange(-max_dev, max_dev + step / 2, step)
+    span = max_dev if anchor is None else 2 * max_dev
+    offs = np.arange(-span, span + step / 2, step)
     X = ref[:, None, 0] + offs[None, :] * nrm[:, None, 0]
     Y = ref[:, None, 1] + offs[None, :] * nrm[:, None, 1]
     C = gm.clear(X.ravel(), Y.ravel()).reshape(X.shape)
     ok = C >= clear_m
+    if anchor is not None:
+        ok &= dev_from(anchor, X, Y) <= max_dev
     lo, hi = np.zeros(len(ref)), np.zeros(len(ref))
     blocked = np.zeros(len(ref), bool)
     j0 = int(np.argmin(np.abs(offs)))

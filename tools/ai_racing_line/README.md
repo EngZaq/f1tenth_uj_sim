@@ -1,18 +1,21 @@
 # GA racing line (AI course project, Zaid + Moatasem)
 
 Minimum-lap-time racing line and speed profile for the F1TENTH UJ car, found by a **genetic algorithm**, compared
-with the classical lines (shortest path, minimum curvature) and the team's driven lap. Offline, NumPy / SciPy only,
-no ROS. Built on `behavior/ahmad`; nothing in Ahmad's code is changed.
+with the **TUM minimum-curvature line** (the standard F1TENTH method) and the team's driven lap, on the real hall
+map of 10 Dec. Offline, NumPy / SciPy only, no ROS (the `gym/` folder is the ROS part). Built on `behavior/ahmad`;
+nothing in Ahmad's or the car's code is changed.
 
 ```
+pip install trajectory-planning-helpers quadprog   # TUM baseline (quadprog 0.1.14 works with python 3.13)
 python3 line.py                 # self-test: speed profile == the car's pure_pursuit_driver rule
-python3 run_all.py --quick      # smoke test (1 seed, 100 generations, ~1 min)
-python3 run_all.py              # full: 5 scenarios x 3 seeds x 800 generations (~10 min on 2 cores)
+python3 run_all.py --quick      # smoke test (~1 min)
+python3 run_all.py              # full: 5 scenarios x (3 seeded + 3 random) GA runs x 600 generations (~15 min, 2 cores)
+python3 closed_loop_check.py results/ga_line_C_3mps_lat1p5.csv --v-max 3 --a-lat 1.5 --a-accel 1.5 --a-brake 1.5 --comp-delay 0.25
 ```
 
 ## Inputs
-- Map + driven lap: `reference/real_car/maps_20261210/` (copied from Moatasem's `maps_20261210/final`:
-  `map_clean.yaml/.pgm`, `path_20261210.csv` = race_path.py output of run `20261210_151120`, push method).
+- Map + driven lap: `reference/real_car/maps_20261210/` (Moatasem's `maps_20261210/final`: `map_clean.yaml/.pgm`,
+  `path_20261210.csv` = race_path.py output of run `20261210_151120`, push method).
 - Car limits (from `f1tenth_uj` branch `moatasem/real-car-tests`, 11 Dec):
 
 | Limit | Value | Source |
@@ -24,52 +27,70 @@ python3 run_all.py              # full: 5 scenarios x 3 seeds x 800 generations 
 | Cornering grip a_lat | 1.5 m/s² (PP default) — **NOT measured**; scenarios D/E use 3 and 5 | `pure_pursuit_driver.py` |
 | Acceleration | 0.5 m/s² (PP default) for A/B; 1.5 assumed for C–E (VESC ramp allows ~3.0) | PP default; VESC Tool 23 Nov |
 | Braking | 1.0 (PP default) / 5 A fit 0.43 + 0.73 v / 15 A fit 0.89 + 0.68 v m/s² | `SESSION_RESULTS_2026-12-06.md` §6 (stops up to 1.88 m/s) |
+| Steering delay | 0.26 s (drive → yaw, PP run 155250) | Moatasem commit `da2c55a`, 11 Dec |
 
 ## Method
-- **Track** (`track.py`): the driven lap is resampled every 0.05 m; at each point the allowed sideways offset
-  [lo, hi] is the stretch of the normal that keeps ≥ 0.45 m from walls and ≤ 0.6 m from the lap.
-- **Chromosome** (`ga.py`): 24 genes in [0, 1], one per control point (~1 m apart); a periodic cubic spline through
-  them gives a smooth closed line.
-- **Fitness** (`line.py`): lap time from the **same speed rule as the car's Pure Pursuit** (`speed_profile`:
-  v = min(v_max, √(a_lat/|κ|)), forward accel + backward brake passes) — so the lap time is what PP would plan on
-  that line. Constraints with Deb's rule: any line outside the corridor or over 85 % of the steering lock ranks
-  below every feasible line.
-- **Operators**: tournament (k = 3), SBX crossover (η 15, p 0.9), point + "bump" mutation (moves a stretch of the
-  line), step decaying 0.15 → 0.01, elitism 2, population 100. The driven lap is one initial individual.
-- **Baselines** on the same 24-gene representation (L-BFGS-B from the driven lap): shortest path, minimum curvature
-  (the classical F1TENTH line). The driven lap itself is reported too (it needs > 85 % of the right lock: infeasible
-  under the team's own rule; the 11 Dec `--method fit` line fixes that but is not in the map folder).
+- **Track** (`track.py`): the driven lap resampled every 0.05 m; at each point the allowed sideways offset [lo, hi]
+  keeps ≥ 0.45 m from walls and ≤ 0.6 m from the driven lap. `track_from_xy(..., anchor=)` rebuilds the same corridor
+  around any other reference line (the rule stays "≤ 0.6 m from the DRIVEN lap").
+- **Speed / lap time** (`line.py`): the **same rule as the car's Pure Pursuit** (`speed_profile`): v = min(v_max,
+  √(a_lat/|κ|)), forward accel + backward brake passes; self-test = identical to the car's function on 15 cases.
+  `score_polyline` judges ANY line on the re-sampled points (clearance, distance to the driven lap, steering limit):
+  every number in the results table comes from it, so all lines are judged the same way.
+- **TUM baseline** (`tum_baseline.py`): TUM's own `trajectory_planning_helpers.opt_min_curv` QP (Heilmeier et al.
+  2019), 0.1 m spacing, one curvature bound (the tighter right side, 1.065 1/m), re-linearised on its own solution
+  (damped 0.5) until it stops moving (12 iterations). One line for every scenario (min curvature ignores speed).
+- **GA** (`ga.py`): 24 genes in [0, 1] (one control point per ~0.9 m; a periodic spline through them = a smooth closed
+  line), on the corridor re-referenced on the TUM line. Fitness = lap time + 0.05 × ∫(dκ/ds)² ds (smoothness);
+  constraints by Deb's rule (any line outside the corridor or over 97 % of the 85 % steering limit ranks below every
+  feasible line). Tournament (k 3), SBX crossover (η 15, p 0.9), point + "bump" mutation (moves a stretch of the line),
+  step 0.15 → 0.01, elitism 2, population 100, 600 generations. Two variants: **seeded** (one individual = the TUM
+  line) and **random** (no individual is the TUM line; it is only the coordinate frame).
+
+## Results 12 Dec v2 (map 10 Dec, 23.4 m loop; planned laps, PP speed rule; `results/summary.json`)
+
+| Scenario | Driven lap* | TUM min curvature | **GA best** | GA vs TUM | GA seeded / random (3 seeds each) |
+|---|---|---|---|---|---|
+| A: v_max 1.0, a_lat 1.5 | 23.36 | 21.95 | **20.56** | −6.3 % | 20.57–20.58 / 20.56–20.59 |
+| B: v_max 1.5, a_lat 1.5 | 16.15 | 14.70 | **14.20** | −3.4 % | 14.20–14.21 / 14.20–14.21 |
+| C: v_max 3.0, a_lat 1.5 | 11.42 | 9.86 | **9.44** | −4.3 % | 9.44–9.55 / 9.55–9.63 |
+| D: v_max 3.0, a_lat 3.0 | 9.17 | 8.02 | **7.94** | −0.9 % | 7.95–7.96 / 7.94–7.97 |
+| E: v_max 3.0, a_lat 5.0 | 8.33 | 7.44 | **7.28** | −2.2 % | 7.29–7.30 / 7.28–7.30 |
+
+\* The driven lap needs 138 % of the team's 85 % steering limit: infeasible under the team's own rule. All 30 GA
+runs are feasible; GA lines use 95–97 % of the steering limit (TUM ≤ 90 %) and have a little more curvature change
+(∫(dκ/ds)² 1.4–2.4 vs TUM 0.7; the v1 GA without smoothness was > 200).
+
+Why the GA wins: minimum curvature is not minimum time. With little grip or a low speed cap (A, B) the fastest line
+is the SHORT one (the GA hugs the inside; TUM swings wide); with more speed in the corners (C) the GA takes a wide
+line like TUM but places the apexes for lap time. The GA finds the right compromise per car limit; the TUM line is
+the same for every car.
+
+## Closed-loop check (`closed_loop_check.py`, `results/closed_loop_check.json`)
+Our own copy of the PP control law + kinematic car with the measured 0.26 s steering delay, 3 laps:
+- ≤ 1.5 m/s: every line is followed; max XTE GA 0.05 m, TUM 0.05 m, driven lap 0.20 m (it is over the steering
+  limit). Flying lap GA 14.25 s vs TUM 14.75 s (B).
+- 3 m/s with the PP default (`steer_delay_s` 0): XTE 0.33–0.94 m; the car's 0.4 m / 35° stop rules fire in D and E
+  **for every line**. With `steer_delay_s 0.25`: every line followed, XTE ≤ 0.24 m; flying laps GA / TUM:
+  C 9.35 / 9.88 s, D 8.15 / 8.15 s, E 7.60 / 7.73 s. → above 1.5 m/s the car needs `steer_delay_s 0.25`.
+- The kinematic model has NO grip limit (it cannot slide), so it says nothing about whether a_lat 3–5 is real.
 
 ## Outputs (`results/`)
-- `summary.json` — every scenario: lap, length, mean / peak speed, steering use, GA seeds, gain vs min curvature.
-- `ga_line_<scenario>.csv` — team race-path format (`x,y,yaw,s,curvature,wall_left_m,wall_right_m`), 0.05 m,
-  drop-in for `pure_pursuit_driver.py path_csv:=` and `global_path_node path_file:=`.
-- `ga_line_<scenario>_speed.csv` — `planned_speed_mps` per point (`global_path_node speed_file:=`).
-- `mincurv_line_<scenario>.csv` (+ speed) — the classical baseline, same format.
-- `lines_on_map.png`, `speed_and_convergence.png`.
+- `ga_line_<scenario>.csv`, `tum_mincurv_line_<scenario>.csv` — team race-path format
+  (`x,y,yaw,s,curvature,wall_left_m,wall_right_m`), 0.05 m, drop-in for `pure_pursuit_driver.py path_csv:=`.
+- `*_speed.csv` — `planned_speed_mps` per point (`global_path_node speed_file:=`).
+- `summary.json`, `closed_loop_check.json`, `lines_on_map.png`, `speed_and_convergence.png`.
 
-## Results 12 Dec (map 10 Dec, 23.4 m loop; lap times from the PP speed rule; 3 GA seeds × 800 generations)
+## Gym (`gym/`, plan with pass criteria: `gym/GYM_PLAN.md`)
+`scripts/run_sim_real_hall.zsh` (Gym on the real hall map, car on the line start), `gym/lap_logger.py` (laps, XTE,
+clearance), `gym/pp_sim_fast.py` (the car's PP file unchanged, ceiling raised in memory for 3 m/s, sim only).
 
-| Scenario | Driven lap* | Shortest | Min curvature | **GA best** (seeds) | GA vs min curv. | GA mean / peak speed |
-|---|---|---|---|---|---|---|
-| A: v_max 1.0, a_lat 1.5 | 23.36 | 23.17 | 24.71 | **22.17** (22.17–22.21) | −10.3 % | 1.00 / 1.00 |
-| B: v_max 1.5, a_lat 1.5 | 16.14 | 16.23 | 16.61 | **15.41** (15.41–15.42) | −7.2 % | 1.45 / 1.50 |
-| C: v_max 3.0, a_lat 1.5 | 11.42 | 13.90 | 11.76 | **10.73** (10.73–10.82) | −8.7 % | 2.11 / 3.00 |
-| D: v_max 3.0, a_lat 3.0 | 9.16 | 10.36 | 9.31 | **8.84** (8.84–8.90) | −5.1 % | 2.58 / 3.00 |
-| E: v_max 3.0, a_lat 5.0 | 8.33 | 8.64 | 8.42 | **7.98** (7.98–7.98) | −5.3 % | 2.81 / 3.00 |
+## v1 → v2 (12 Dec, same day)
+v1 compared the GA with my own L-BFGS "shortest" / "min curvature" lines and claimed 5–10 %. With the real TUM QP
+the v1 GA LOST (TUM 9.86 s vs GA 10.73 s in C) and its lines failed the steering limit once re-sampled (curvature
+ripple; the normals of the driven lap fan in at the R ≈ 0.8 m corners). v2: TUM baseline, GA on the TUM-referenced
+corridor, smoothness term, one scoring function for all lines.
 
-\* The driven lap is **infeasible** under the team's own rule (needs 138 % of the 85 % steering limit); every other
-line is feasible (corridor + steering), min wall clearance of the exported GA lines 0.52–0.72 m.
-
-Caveats (read before quoting the numbers):
-- The shortest / min-curvature baselines are a first version (L-BFGS-B on the same 24 genes, penalties); in A the
-  GA line is shorter than the "shortest path" result, so that baseline got stuck. Next: a proper QP min-curvature
-  (TUM `global_racetrajectory_optimization`) so the comparison cannot be argued with.
-- The GA line rides at ~100 % of the (85 %) steering limit and has small curvature ripple in the corners (jagged
-  speed trace): add a curvature-rate term before the car.
-- a_lat and accel 1.5 are assumptions (see the limits table); only A/B use measured / default car values.
-
-## Not done yet / next
-- Gym check: drive `ga_line_*.csv` with the car's `pure_pursuit_driver.py` (as Ahmad's S9 ran the behaviour node).
-- Real a_lat: a circle test at rising speed; until then C–E are "what if" numbers.
-- The 11 Dec map / `--method fit` line, if Moatasem builds one.
+## Open
+- Gym runs (G1 plan). Real a_lat (circle test at rising speed): until then C–E are "what if".
+- Track changes every race: time to a line on a new map = TUM ~5 s + GA ~60 s per seed (2 cores).

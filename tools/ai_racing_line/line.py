@@ -98,20 +98,47 @@ def car_speed_profile(kappa, seg, v_max, a_lat, a_accel, a_brake):
     return v, float(np.sum(seg / np.maximum(vv, 1e-3)))
 
 
-def evaluate(track, d, lim, w_corr=1000.0, w_kappa=1000.0):
-    """Offsets d (n,) -> dict(lap, cost, v, kappa, seg, yaw, P, viol_corr, viol_kappa, feasible)."""
+def ripple(kappa, seg):
+    """Integral of (dkappa/ds)^2 ds around the loop [1/m^3 * m]: how much the steering has to move."""
+    dk = np.diff(np.append(kappa, kappa[0])) / np.maximum(seg, 1e-6)
+    return float(np.sum(dk ** 2 * seg))
+
+
+def evaluate(track, d, lim, w_corr=1000.0, w_kappa=1000.0, w_ripple=0.0, k_margin=1.0):
+    """Offsets d (n,) -> dict(lap, cost, v, kappa, seg, yaw, P, viol_corr, viol_kappa, ripple, feasible).
+    w_ripple: smoothness weight, cost += w_ripple * ripple (s per unit of ripple). k_margin < 1 tightens the
+    steering limit inside the optimiser so the exported (re-sampled) line keeps its margin."""
     P = offsets_to_points(track, d)
     seg, kappa, yaw = geometry(P)
     v, lap = speed_profile(kappa, seg, lim)
     vc = float(np.sum(np.maximum(track.lo - d, 0) + np.maximum(d - track.hi, 0)) * track.ds)
-    over = np.maximum(kappa - lim.k_left, 0) + np.maximum(-kappa - lim.k_right, 0)
+    over = np.maximum(kappa - k_margin * lim.k_left, 0) + np.maximum(-kappa - k_margin * lim.k_right, 0)
     vk = float(np.sum(over * seg))
     feasible = vc < 1e-6 and vk < 1e-9
     # constraint handling (Deb's rule): any infeasible line costs more than any feasible one
-    cost = lap if feasible else 1000.0 + w_corr * vc + w_kappa * vk
-    return dict(lap=lap, cost=cost, v=v, kappa=kappa, seg=seg, yaw=yaw, P=P,
+    rp = ripple(kappa, seg)
+    cost = (lap + w_ripple * rp) if feasible else 1000.0 + w_corr * vc + w_kappa * vk
+    return dict(lap=lap, cost=cost, ripple=rp, v=v, kappa=kappa, seg=seg, yaw=yaw, P=P,
                 viol_corr=vc, viol_kappa=vk, kappa_pct=(max(kappa.max() / lim.k_left, -kappa.min() / lim.k_right)),
                 feasible=feasible)
+
+
+def score_polyline(track, P, lim, anchor=None, tol=0.01):
+    """Representation-free check of ANY closed line P (n, 2) against the original corridor rules: wall clearance
+    >= track.clear_m, distance to the driven lap <= track.max_dev, curvature within the per-side limits. Used for
+    the final table so the GA and the TUM line are judged by the same yardstick."""
+    from track import dev_from, resample_closed
+    U, L = resample_closed(P[:, 0], P[:, 1], 0.05)
+    seg, kappa, yaw = geometry(U)
+    v, lap = speed_profile(kappa, seg, lim)
+    clr = track.gm.clear(U[:, 0], U[:, 1])
+    dev = dev_from(track.ref if anchor is None else anchor, U[:, 0], U[:, 1])
+    kp = max(kappa.max() / lim.k_left, -kappa.min() / lim.k_right)
+    ok = bool(clr.min() >= track.clear_m - tol and dev.max() <= track.max_dev + tol and kp <= 1.0 + 1e-3)
+    return dict(lap=lap, length=L, v=v, kappa=kappa, seg=seg, U=U, clearance_min=float(clr.min()),
+                ripple=ripple(kappa, seg),
+                dev_max=float(dev.max()), kappa_pct=float(kp), feasible=ok,
+                v_mean=float(L / lap), v_peak=float(v.max()))
 
 
 def selftest():

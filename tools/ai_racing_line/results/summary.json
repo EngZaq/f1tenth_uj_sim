@@ -5,17 +5,21 @@
  "corridor": {
   "clear_m": 0.45,
   "max_dev_m": 0.6,
-  "width_min": 0.66,
-  "width_mean": 1.124,
   "specks_removed": 20
+ },
+ "tum": {
+  "qp_step_m": 0.1,
+  "iterations": 12,
+  "kappa_bound": 1.0653
  },
  "ga": {
   "controls": 24,
   "pop": 100,
-  "gens": 800,
-  "seeds": 3
+  "gens": 600,
+  "seeds": 3,
+  "w_ripple": 0.05,
+  "k_margin": 0.97
  },
- "runtime_s": 586.8,
  "scenarios": {
   "A_car_today": {
    "limits": {
@@ -27,61 +31,62 @@
     "k_left": 1.1897,
     "k_right": 1.0653
    },
-   "ref": {
+   "driven_lap": {
     "lap_s": 23.358,
     "feasible": false,
-    "length_m": 23.358,
+    "length_m": 23.359,
     "v_mean": 1.0,
     "v_peak": 1.0,
-    "steer_use_pct_of_85pct_lock": 137.6
+    "steer_use_pct_of_85pct_lock": 137.6,
+    "clearance_min_m": 0.512,
+    "dev_from_driven_max_m": 0.0,
+    "ripple": 157.4
    },
-   "shortest": {
-    "lap_s": 23.173,
+   "tum_mincurv": {
+    "lap_s": 21.952,
     "feasible": true,
-    "length_m": 23.173,
+    "length_m": 21.952,
     "v_mean": 1.0,
     "v_peak": 1.0,
-    "steer_use_pct_of_85pct_lock": 100.0
-   },
-   "mincurv": {
-    "lap_s": 24.714,
-    "feasible": true,
-    "length_m": 24.714,
-    "v_mean": 1.0,
-    "v_peak": 1.0,
-    "steer_use_pct_of_85pct_lock": 95.8
+    "steer_use_pct_of_85pct_lock": 77.8,
+    "clearance_min_m": 0.531,
+    "dev_from_driven_max_m": 0.596,
+    "ripple": 0.71
    },
    "ga_best": {
-    "lap_s": 22.174,
+    "lap_s": 20.564,
     "feasible": true,
-    "length_m": 22.174,
+    "length_m": 20.565,
     "v_mean": 1.0,
     "v_peak": 1.0,
-    "steer_use_pct_of_85pct_lock": 99.9
+    "steer_use_pct_of_85pct_lock": 96.9,
+    "clearance_min_m": 0.608,
+    "dev_from_driven_max_m": 0.593,
+    "ripple": 2.4
    },
-   "ga_seeds_lap": [
-    22.209,
-    22.189,
-    22.174
+   "ga_best_variant": "random",
+   "ga_seeded_laps": [
+    20.566,
+    20.579,
+    20.569
    ],
-   "ga_mean_lap": 22.191,
-   "ga_secs": [
-    62,
-    63,
-    62
+   "ga_random_laps": [
+    20.592,
+    20.564,
+    20.566
    ],
-   "gain_vs_mincurv_pct": 10.28,
+   "ga_all_feasible": true,
+   "gain_vs_tum_pct": 6.32,
+   "gain_random_best_vs_tum_pct": 6.32,
    "export_ga": {
-    "lap_export": 22.174,
-    "clearance_min_m": 0.72,
-    "points": 443,
-    "length_m": 22.174
+    "lap_export": 20.564,
+    "points": 411,
+    "length_m": 20.565
    },
-   "export_mincurv": {
-    "lap_export": 24.714,
-    "clearance_min_m": 0.463,
-    "points": 494,
-    "length_m": 24.714
+   "export_tum": {
+    "lap_export": 21.952,
+    "points": 439,
+    "length_m": 21.952
    }
   },
   "B_cap_1p5": {
@@ -94,61 +99,62 @@
     "k_left": 1.1897,
     "k_right": 1.0653
    },
-   "ref": {
+   "driven_lap": {
     "lap_s": 16.145,
     "feasible": false,
-    "length_m": 23.358,
+    "length_m": 23.359,
     "v_mean": 1.447,
     "v_peak": 1.5,
-    "steer_use_pct_of_85pct_lock": 137.6
+    "steer_use_pct_of_85pct_lock": 137.6,
+    "clearance_min_m": 0.512,
+    "dev_from_driven_max_m": 0.0,
+    "ripple": 157.4
    },
-   "shortest": {
-    "lap_s": 16.234,
+   "tum_mincurv": {
+    "lap_s": 14.704,
     "feasible": true,
-    "length_m": 23.173,
-    "v_mean": 1.427,
+    "length_m": 21.952,
+    "v_mean": 1.493,
     "v_peak": 1.5,
-    "steer_use_pct_of_85pct_lock": 100.0
-   },
-   "mincurv": {
-    "lap_s": 16.606,
-    "feasible": true,
-    "length_m": 24.714,
-    "v_mean": 1.488,
-    "v_peak": 1.5,
-    "steer_use_pct_of_85pct_lock": 95.8
+    "steer_use_pct_of_85pct_lock": 77.8,
+    "clearance_min_m": 0.531,
+    "dev_from_driven_max_m": 0.596,
+    "ripple": 0.71
    },
    "ga_best": {
-    "lap_s": 15.407,
+    "lap_s": 14.203,
     "feasible": true,
-    "length_m": 22.326,
-    "v_mean": 1.449,
+    "length_m": 20.792,
+    "v_mean": 1.464,
     "v_peak": 1.5,
-    "steer_use_pct_of_85pct_lock": 100.0
+    "steer_use_pct_of_85pct_lock": 96.8,
+    "clearance_min_m": 0.624,
+    "dev_from_driven_max_m": 0.593,
+    "ripple": 1.55
    },
-   "ga_seeds_lap": [
-    15.421,
-    15.422,
-    15.407
+   "ga_best_variant": "random",
+   "ga_seeded_laps": [
+    14.203,
+    14.209,
+    14.207
    ],
-   "ga_mean_lap": 15.416,
-   "ga_secs": [
-    75,
-    75,
-    76
+   "ga_random_laps": [
+    14.203,
+    14.207,
+    14.212
    ],
-   "gain_vs_mincurv_pct": 7.22,
+   "ga_all_feasible": true,
+   "gain_vs_tum_pct": 3.41,
+   "gain_random_best_vs_tum_pct": 3.41,
    "export_ga": {
-    "lap_export": 15.354,
-    "clearance_min_m": 0.686,
-    "points": 447,
-    "length_m": 22.327
+    "lap_export": 14.203,
+    "points": 416,
+    "length_m": 20.792
    },
-   "export_mincurv": {
-    "lap_export": 16.596,
-    "clearance_min_m": 0.463,
-    "points": 494,
-    "length_m": 24.714
+   "export_tum": {
+    "lap_export": 14.704,
+    "points": 439,
+    "length_m": 21.952
    }
   },
   "C_3mps_lat1p5": {
@@ -161,61 +167,62 @@
     "k_left": 1.1897,
     "k_right": 1.0653
    },
-   "ref": {
+   "driven_lap": {
     "lap_s": 11.421,
     "feasible": false,
-    "length_m": 23.358,
+    "length_m": 23.359,
     "v_mean": 2.045,
     "v_peak": 3.0,
-    "steer_use_pct_of_85pct_lock": 137.6
+    "steer_use_pct_of_85pct_lock": 137.6,
+    "clearance_min_m": 0.512,
+    "dev_from_driven_max_m": 0.0,
+    "ripple": 157.4
    },
-   "shortest": {
-    "lap_s": 13.899,
+   "tum_mincurv": {
+    "lap_s": 9.857,
     "feasible": true,
-    "length_m": 23.173,
-    "v_mean": 1.667,
-    "v_peak": 2.518,
-    "steer_use_pct_of_85pct_lock": 100.0
-   },
-   "mincurv": {
-    "lap_s": 11.758,
-    "feasible": true,
-    "length_m": 24.714,
-    "v_mean": 2.102,
+    "length_m": 21.952,
+    "v_mean": 2.227,
     "v_peak": 3.0,
-    "steer_use_pct_of_85pct_lock": 95.8
+    "steer_use_pct_of_85pct_lock": 77.8,
+    "clearance_min_m": 0.531,
+    "dev_from_driven_max_m": 0.596,
+    "ripple": 0.71
    },
    "ga_best": {
-    "lap_s": 10.735,
+    "lap_s": 9.436,
     "feasible": true,
-    "length_m": 22.642,
-    "v_mean": 2.109,
+    "length_m": 21.493,
+    "v_mean": 2.278,
     "v_peak": 3.0,
-    "steer_use_pct_of_85pct_lock": 99.7
+    "steer_use_pct_of_85pct_lock": 96.2,
+    "clearance_min_m": 0.534,
+    "dev_from_driven_max_m": 0.594,
+    "ripple": 1.59
    },
-   "ga_seeds_lap": [
-    10.772,
-    10.735,
-    10.817
+   "ga_best_variant": "seeded",
+   "ga_seeded_laps": [
+    9.519,
+    9.547,
+    9.436
    ],
-   "ga_mean_lap": 10.774,
-   "ga_secs": [
-    73,
-    74,
-    74
+   "ga_random_laps": [
+    9.631,
+    9.59,
+    9.546
    ],
-   "gain_vs_mincurv_pct": 8.7,
+   "ga_all_feasible": true,
+   "gain_vs_tum_pct": 4.26,
+   "gain_random_best_vs_tum_pct": 3.15,
    "export_ga": {
-    "lap_export": 10.581,
-    "clearance_min_m": 0.603,
-    "points": 453,
-    "length_m": 22.642
+    "lap_export": 9.436,
+    "points": 430,
+    "length_m": 21.493
    },
-   "export_mincurv": {
-    "lap_export": 11.601,
-    "clearance_min_m": 0.463,
-    "points": 494,
-    "length_m": 24.714
+   "export_tum": {
+    "lap_export": 9.857,
+    "points": 439,
+    "length_m": 21.952
    }
   },
   "D_3mps_lat3": {
@@ -228,61 +235,62 @@
     "k_left": 1.1897,
     "k_right": 1.0653
    },
-   "ref": {
+   "driven_lap": {
     "lap_s": 9.165,
     "feasible": false,
-    "length_m": 23.358,
+    "length_m": 23.359,
     "v_mean": 2.549,
     "v_peak": 3.0,
-    "steer_use_pct_of_85pct_lock": 137.6
+    "steer_use_pct_of_85pct_lock": 137.6,
+    "clearance_min_m": 0.512,
+    "dev_from_driven_max_m": 0.0,
+    "ripple": 157.4
    },
-   "shortest": {
-    "lap_s": 10.364,
+   "tum_mincurv": {
+    "lap_s": 8.016,
     "feasible": true,
-    "length_m": 23.173,
-    "v_mean": 2.236,
+    "length_m": 21.952,
+    "v_mean": 2.739,
     "v_peak": 3.0,
-    "steer_use_pct_of_85pct_lock": 100.0
-   },
-   "mincurv": {
-    "lap_s": 9.313,
-    "feasible": true,
-    "length_m": 24.714,
-    "v_mean": 2.654,
-    "v_peak": 3.0,
-    "steer_use_pct_of_85pct_lock": 95.8
+    "steer_use_pct_of_85pct_lock": 77.8,
+    "clearance_min_m": 0.531,
+    "dev_from_driven_max_m": 0.596,
+    "ripple": 0.71
    },
    "ga_best": {
-    "lap_s": 8.841,
+    "lap_s": 7.94,
     "feasible": true,
-    "length_m": 22.762,
-    "v_mean": 2.575,
+    "length_m": 21.52,
+    "v_mean": 2.71,
     "v_peak": 3.0,
-    "steer_use_pct_of_85pct_lock": 100.0
+    "steer_use_pct_of_85pct_lock": 95.3,
+    "clearance_min_m": 0.695,
+    "dev_from_driven_max_m": 0.596,
+    "ripple": 1.45
    },
-   "ga_seeds_lap": [
-    8.858,
-    8.841,
-    8.9
+   "ga_best_variant": "random",
+   "ga_seeded_laps": [
+    7.957,
+    7.959,
+    7.945
    ],
-   "ga_mean_lap": 8.866,
-   "ga_secs": [
-    74,
-    73,
-    73
+   "ga_random_laps": [
+    7.974,
+    7.972,
+    7.94
    ],
-   "gain_vs_mincurv_pct": 5.07,
+   "ga_all_feasible": true,
+   "gain_vs_tum_pct": 0.94,
+   "gain_random_best_vs_tum_pct": 0.94,
    "export_ga": {
-    "lap_export": 8.773,
-    "clearance_min_m": 0.524,
-    "points": 455,
-    "length_m": 22.762
+    "lap_export": 7.94,
+    "points": 430,
+    "length_m": 21.52
    },
-   "export_mincurv": {
-    "lap_export": 9.264,
-    "clearance_min_m": 0.463,
-    "points": 494,
-    "length_m": 24.714
+   "export_tum": {
+    "lap_export": 8.016,
+    "points": 439,
+    "length_m": 21.952
    }
   },
   "E_3mps_lat5": {
@@ -295,62 +303,64 @@
     "k_left": 1.1897,
     "k_right": 1.0653
    },
-   "ref": {
+   "driven_lap": {
     "lap_s": 8.334,
     "feasible": false,
-    "length_m": 23.358,
+    "length_m": 23.359,
     "v_mean": 2.803,
     "v_peak": 3.0,
-    "steer_use_pct_of_85pct_lock": 137.6
+    "steer_use_pct_of_85pct_lock": 137.6,
+    "clearance_min_m": 0.512,
+    "dev_from_driven_max_m": 0.0,
+    "ripple": 157.4
    },
-   "shortest": {
-    "lap_s": 8.639,
+   "tum_mincurv": {
+    "lap_s": 7.443,
     "feasible": true,
-    "length_m": 23.173,
-    "v_mean": 2.682,
+    "length_m": 21.952,
+    "v_mean": 2.949,
     "v_peak": 3.0,
-    "steer_use_pct_of_85pct_lock": 100.0
-   },
-   "mincurv": {
-    "lap_s": 8.422,
-    "feasible": true,
-    "length_m": 24.714,
-    "v_mean": 2.934,
-    "v_peak": 3.0,
-    "steer_use_pct_of_85pct_lock": 95.8
+    "steer_use_pct_of_85pct_lock": 77.8,
+    "clearance_min_m": 0.531,
+    "dev_from_driven_max_m": 0.596,
+    "ripple": 0.71
    },
    "ga_best": {
-    "lap_s": 7.977,
+    "lap_s": 7.279,
     "feasible": true,
-    "length_m": 22.422,
-    "v_mean": 2.811,
+    "length_m": 20.908,
+    "v_mean": 2.873,
     "v_peak": 3.0,
-    "steer_use_pct_of_85pct_lock": 99.9
+    "steer_use_pct_of_85pct_lock": 96.2,
+    "clearance_min_m": 0.704,
+    "dev_from_driven_max_m": 0.594,
+    "ripple": 1.35
    },
-   "ga_seeds_lap": [
-    7.979,
-    7.977,
-    7.981
+   "ga_best_variant": "random",
+   "ga_seeded_laps": [
+    7.294,
+    7.295,
+    7.3
    ],
-   "ga_mean_lap": 7.979,
-   "ga_secs": [
-    74,
-    75,
-    73
+   "ga_random_laps": [
+    7.29,
+    7.299,
+    7.279
    ],
-   "gain_vs_mincurv_pct": 5.28,
+   "ga_all_feasible": true,
+   "gain_vs_tum_pct": 2.21,
+   "gain_random_best_vs_tum_pct": 2.21,
    "export_ga": {
-    "lap_export": 7.907,
-    "clearance_min_m": 0.641,
-    "points": 448,
-    "length_m": 22.422
+    "lap_export": 7.279,
+    "points": 418,
+    "length_m": 20.908
    },
-   "export_mincurv": {
-    "lap_export": 8.41,
-    "clearance_min_m": 0.463,
-    "points": 494,
-    "length_m": 24.714
+   "export_tum": {
+    "lap_export": 7.443,
+    "points": 439,
+    "length_m": 21.952
    }
   }
- }
+ },
+ "runtime_s": 884.7
 }
