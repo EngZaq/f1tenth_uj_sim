@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gym map + sim config for the real hall (SIMULATION ONLY). No ROS needed.
+"""Gym map + sim config for a line's track (SIMULATION ONLY). No ROS needed. Default map: the real hall.
 
   python3 make_gym_map.py --line <ga_line.csv> --base-cfg <installed sim.yaml> --out-dir <dir>
 
@@ -30,17 +30,20 @@ def main():
     ap.add_argument('--base-cfg', required=True)
     ap.add_argument('--out-dir', default=str(REPO / 'maps/generated'))
     ap.add_argument('--speck-cells', type=int, default=8)
+    ap.add_argument('--map', default=str(SRC), help='source map yaml (default: the real hall, maps_20261210)')
+    ap.add_argument('--name', default='real_hall_20261210', help='output map name')
     a = ap.parse_args()
     out = Path(a.out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    meta = yaml.safe_load(SRC.read_text())
-    img = np.array(Image.open(SRC.parent / meta['image']))
+    src = Path(a.map)
+    meta = yaml.safe_load(src.read_text())
+    img = np.array(Image.open(src.parent / meta['image']).convert('L'))
     occ = (255.0 - img) / 255.0 > float(meta['occupied_thresh'])
     lab, n = ndimage.label(occ, structure=np.ones((3, 3), int))
     sizes = np.bincount(lab.ravel(), minlength=n + 1)
     small = np.nonzero((sizes <= a.speck_cells) & (np.arange(n + 1) > 0))[0]
     img[np.isin(lab, small)] = 254
-    stem = out / 'real_hall_20261210'
+    stem = out / a.name
     Image.fromarray(img).save(str(stem) + '.pgm')
     meta['image'] = stem.name + '.pgm'
     Path(str(stem) + '.yaml').write_text(yaml.safe_dump(meta, sort_keys=False))
@@ -51,7 +54,7 @@ def main():
     p['map_path'] = str(stem)
     p['map_img_ext'] = '.pgm'
     p['sx'], p['sy'], p['stheta'] = round(sx, 4), round(sy, 4), round(sth, 5)
-    cfg_out = out / 'sim_real_hall.yaml'
+    cfg_out = out / f'sim_{a.name}.yaml'
     cfg_out.write_text(yaml.safe_dump(cfg, sort_keys=False))
     print(f'map {stem}.pgm ({len(small)} specks removed); start ({sx:.3f}, {sy:.3f}, {math.degrees(sth):.1f} deg)')
     print(f'config {cfg_out}')

@@ -41,7 +41,7 @@ For each run: 3 flying laps after the standing lap (lap 1 not counted).
 ## Commands (laptop, each block in its own terminal, after `uj`)
 ```bash
 # T1: Gym on the real hall map, car on the first point of the line (change LINE per run)
-cd ~/f1tenth_uj_sim && LINE=tools/ai_racing_line/results/ga_line_B_cap_1p5.csv zsh scripts/run_sim_real_hall.zsh
+cd ~/f1tenth_uj_sim && TRACK=hall LINE=tools/ai_racing_line/results/ga_line_B_cap_1p5.csv zsh scripts/run_sim_line.zsh
 # T2: shim (car caps; max_speed 1.5 for A/B, 3.0 for C)
 cd ~/f1tenth_uj_sim && python3 tools/behavior/car_contract_shim.py --ros-args -p max_speed:=1.5
 # T3: logger (same LINE; one out folder per run)
@@ -63,3 +63,20 @@ publishes `car_map -> map`; the Gym publishes `map -> ego_racecar/base_link`), a
 
 Send back: every `/tmp/gym_G-*/summary.json`, the PP start line (planned lap), collisions seen, one screenshot per
 scenario.
+
+# G2: the same on the Gym technical track (written 12 Dec, BEFORE any run)
+
+Lines: `tools/ai_racing_line/results_gym_technical/` (35.3 m, track ~1.47 m, corridor 0.21-0.64 m). T1 becomes
+`TRACK=technical LINE=<line> zsh scripts/run_sim_line.zsh`; the logger needs `--map maps/uj_technical_loop_v1.yaml`;
+T2-T4 as in G1 with the technical CSVs.
+
+Predictions from the offline closed-loop check (`results_gym_technical/closed_loop_check.json`), to be confirmed or
+refuted by the Gym:
+| Run | Line | PP parameters | Prediction |
+|---|---|---|---|
+| G2-B-tum / G2-B-ga | `*_line_B_cap_1p5.csv` | `v_max_mps:=1.5` | both clean, XTE <= 0.10 m; GA flying lap ~0.1 s faster (22.43 vs 22.53 s) |
+| G2-C-tum / G2-C-ga | `*_line_C_3mps_lat1p5.csv` | fast wrapper, 3.0 m/s, `steer_delay_s:=0.25` | both clean, XTE ~0.18 m, clearance ~0.33 m; GA ~0.2 s faster |
+| G2-C-ga-nocomp | GA C line | same, `steer_delay_s:=0.0` | **fails**: XTE > 0.4 m -> PP stops publishing |
+| G2-D-ga | `ga_line_D_3mps_lat3.csv` | 3.0 m/s, `a_lat_mps2:=3.0`, `steer_delay_s:=0.25` | marginal: clearance ~0.15 m |
+Pass criteria P1-P4 as in G1. A prediction that fails in the Gym is a result too (the offline model is wrong
+there): record it, do not tune the run until it passes.
