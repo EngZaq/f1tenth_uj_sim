@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+"""One command for all GA Gym runs (SIMULATION ONLY). Starts, for each run, the Gym on the line's track, the shim,
+the delay relay, the lap logger and the car's Pure Pursuit (unchanged file; through pp_sim_fast.py above 1.5 m/s);
+waits until the logger stops (N laps done, or DNF); stops everything; next run. Then writes the comparison.
+
+  cd ~/f1tenth_sim && python3 tools/ai_racing_line/gym/run_gym_suite.py --car-repo ~/f1tenth_uj_car
+  python3 tools/ai_racing_line/gym/run_gym_suite.py --list                  # show the runs, start nothing
+  python3 tools/ai_racing_line/gym/run_gym_suite.py --only G2-C-ga-delay    # one run (comma list / prefix*)
+  python3 tools/ai_racing_line/gym/run_gym_suite.py --dry-run               # print the commands only
+
+Output: <out>/<run>/{summary.json, ticks.csv, gym.log, shim.log, relay.log, logger.log, pp.log}, then
+<out>/RESULTS.md + results.json + results.png (gym/compare_runs.py). Default out: ~/ga_gym_results/<date-time>.
+Foxglove is not opened (open_foxglove:=false): no browser tabs pile up. Open https://app.foxglove.dev ->
+ws://localhost:8765 yourself if you want to watch.
+Every run starts from a fresh Gym (the car on the first point of its line). Ctrl-C stops the current run cleanly and
+ends the suite (results so far are kept).
+"""
+import argparse
+import json
+import os
+import shlex
+import signal
+import subprocess
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+AI = HERE.parent
+REPO = HERE.parents[2]
+TECH = 'tools/ai_racing_line/results_gym_technical'
+HALL = 'tools/ai_racing_line/results'
+DGA = 'tools/ai_racing_line/results_dga'
+MAPS = dict(technical='maps/uj_technical_loop_v1.yaml', hall='reference/real_car/maps_20261210/map_clean.yaml')
+
+PP_B = dict(v_max=1.5, a_lat=1.5, a_accel=0.5, a_brake=1.0)
+PP_C = dict(v_max=3.0, a_lat=1.5, a_accel=1.5, a_brake=1.5)
+
+
+def R(name, track, line, pp, delay, comp, predict):
+    return dict(name=name, track=track, line=line, pp=pp, delay=delay, comp=comp, predict=predict)
+
+
+def runs_all():
+    """The suite, in order. Predictions are from the offline closed-loop model (closed_loop_check / dga.py),
+    written before any of these runs; the Gym confirms or refutes them."""
+    r = []
+    # 1.5 m/s, no delay (repeat of G2-B, the reference) and with the real delay
+    for d, tag in ((0.0, 'nodelay'), (0.26, 'delay')):
+        for k, f in (('ga', 'ga_line_B_cap_1p5.csv'), ('tum', 'tum_mincurv_line_B_cap_1p5.csv')):
+            r.append(R(f'G2-B-{k}-{tag}', 'technical', f'{TECH}/{f}', PP_B, d, 0.0,
+                       'clean, GA faster' if d == 0 else 'clean (XTE <= 0.10 m), GA faster'))
+    # 3 m/s: no delay / real delay / real delay + PP compensation 0.25
+    for d, comp, tag, pred in ((0.0, 0.0, 'nodelay', 'clean (no delay anywhere)'),
+                               (0.26, 0.0, 'delay', 'FAIL: XTE > 0.4 m -> PP stops (both open-loop lines)'),
+                               (0.26, 0.25, 'comp', 'clean, XTE ~0.18 m, GA ~0.2 s faster')):
+        for k, f in (('ga', 'ga_line_C_3mps_lat1p5.csv'), ('tum', 'tum_mincurv_line_C_3mps_lat1p5.csv')):
+            r.append(R(f'G2-C-{k}-{tag}', 'technical', f'{TECH}/{f}', PP_C, d, comp, pred))
+    # delay-aware GA lines (dga.py), with the delay they were optimised for
+    r.append(R('G3-C-dga-delay', 'technical', f'{DGA}/dga_line_technical_C_delay26_comp00.csv', PP_C, 0.26, 0.0,
+               'clean: the only line drivable at 3 m/s with the delay and no compensation'))
+    r.append(R('G3-C-dga-comp', 'technical', f'{DGA}/dga_line_technical_C_delay26_comp25.csv', PP_C, 0.26, 0.25,
+               'clean, faster than the TUM / GA lines in G2-C-*-comp'))
+    # the real hall
+    for k, f in (('ga', 'ga_line_B_cap_1p5.csv'), ('tum', 'tum_mincurv_line_B_cap_1p5.csv')):
+        r.append(R(f'H-B-{k}-delay', 'hall', f'{HALL}/{f}', PP_B, 0.26, 0.0, 'clean, GA faster'))
+    r.append(R('H-C-dga-delay', 'hall', f'{DGA}/dga_line_hall_C_delay26_comp00.csv', PP_C, 0.26, 0.0,
+               'clean (delay-aware line, 3 m/s)'))
+    return r
+
+
+def zsh(cmd, repo):
+    """A command in a zsh with the team's ROS environment (scripts/sim_env.zsh), as one process group."""
+    return ['zsh', '-c', f'cd {shlex.quote(str(repo))} && source scripts/sim_env.zsh >/dev/null && exec {cmd}']
+
+
+class Proc:
+    def __init__(self, name, cmd, log, dry):
+        self.name, self.cmd, self.log, self.p = name, cmd, log, None
+        if dry:
+            print(f'  [{name}] {cmd[-1]}')
+            return
+        self.f = open(log, 'w')
+        self.p = subprocess.Popen(cmd, stdout=self.f, stderr=subprocess.STDOUT, start_new_session=True)
+
+    def alive(self):
+        return self.p is not None and self.p.poll() is None
+
+    def stop(self, wait=6.0):
+        if not self.alive():
+            return
+        for sig, t in ((signal.SIGINT, wait), (signal.SIGTERM, 3.0), (signal.SIGKILL, 2.0)):
+            try:
+                os.killpg(self.p.pid, sig)
+            except ProcessLookupError:
+                return
+            try:
+                self.p.wait(timeout=t)
+                return
+            except subprocess.TimeoutExpired:
+                continue
+
+
+def one_run(run, repo, car_repo, out, laps, dry):
+    d = out / run['name']
+    d.mkdir(parents=True, exist_ok=True)
+    line = repo / run['line']
+    if not dry and not line.exists():
+        (d / 'summary.json').write_text(json.dumps(dict(status='missing_line', line=str(line))))
+        print(f'  SKIP: {line} not found')
+        return
+    pp = run['pp']
+    fast = pp['v_max'] > 1.5
+    # planned lap from the line's own speed file is unknown here; timeout = generous per-lap budget
+    lap_budget = 45.0 if pp['v_max'] <= 1.5 else 30.0
+    timeout = 20.0 + lap_budget * (laps + 1)
+    q = shlex.quote
+    gym = (f'env TRACK={run["track"]} LINE={q(run["line"])} zsh scripts/run_sim_line.zsh open_foxglove:=false')
+    shim = f'python3 tools/behavior/car_contract_shim.py --ros-args -p max_speed:={pp["v_max"]:.2f}'
+    relay = f'python3 tools/ai_racing_line/gym/delay_relay.py --ros-args -p delay_s:={run["delay"]:.3f}'
+    logger = (f'python3 tools/ai_racing_line/gym/lap_logger.py --line {q(run["line"])} --map {MAPS[run["track"]]} '
+              f'--out {q(str(d))} --laps {laps} --timeout {timeout:.0f} --stall 8')
+    ppargs = (f'--ros-args -r /exploration/drive:=/pp/drive -p path_csv:={q(str(line))} -p map_frame:=car_map '
+              f'-p base_frame:=ego_racecar/base_link -p speed_topic:=/ego_racecar/odom -p speed_profile:=true '
+              f'-p v_max_mps:={pp["v_max"]} -p a_lat_mps2:={pp["a_lat"]} -p a_accel_mps2:={pp["a_accel"]} '
+              f'-p a_brake_mps2:={pp["a_brake"]} -p steer_delay_s:={run["comp"]}')
+    if fast:
+        ppc = (f'python3 tools/ai_racing_line/gym/pp_sim_fast.py --car-repo {q(str(car_repo))} --ceiling 3.5 '
+               f'{ppargs}')
+    else:
+        ppc = f'python3 {q(str(car_repo / "tools/real_car_tests/pure_pursuit_driver.py"))} {ppargs}'
+    print(f'\n=== {run["name"]}: {run["track"]}, {Path(run["line"]).name}, v_max {pp["v_max"]}, delay '
+          f'{run["delay"]} s, PP steer_delay_s {run["comp"]} | predicted: {run["predict"]}', flush=True)
+    procs = []
+    try:
+        procs.append(Proc('gym', zsh(gym, repo), d / 'gym.log', dry))
+        if not dry:
+            time.sleep(12)                              # Gym + map server up (S9 used ~10 s)
+            if not procs[0].alive():
+                raise RuntimeError('Gym died: see ' + str(d / 'gym.log'))
+        procs.append(Proc('shim', zsh(shim, repo), d / 'shim.log', dry))
+        procs.append(Proc('relay', zsh(relay, repo), d / 'relay.log', dry))
+        lg = Proc('logger', zsh(logger, repo), d / 'logger.log', dry)
+        procs.append(lg)
+        if not dry:
+            time.sleep(3)
+        procs.append(Proc('pp', zsh(ppc, repo), d / 'pp.log', dry))
+        if dry:
+            return
+        t0 = time.time()
+        while lg.alive():
+            time.sleep(1.0)
+            for p in procs:
+                if p.name in ('gym', 'pp') and not p.alive():
+                    print(f'  {p.name} exited early (see {p.log}); stopping this run')
+                    lg.stop()
+                    break
+            if time.time() - t0 > timeout + 30:
+                lg.stop()
+        s = json.loads((d / 'summary.json').read_text()) if (d / 'summary.json').exists() else dict(status='no_summary')
+        s.update(run=run['name'], predict=run['predict'], delay_s=run['delay'], pp_steer_delay_s=run['comp'],
+                 pp=pp, track=run['track'])
+        (d / 'summary.json').write_text(json.dumps(s, indent=1))
+        print(f'  -> {s.get("status")}: laps {s.get("laps")}, flying {s.get("flying_lap_mean_s")} s, '
+              f'XTE max {s.get("xte_max_m")} m, front clearance {s.get("clearance_front_min_m")} m, '
+              f'collisions {s.get("collisions")}', flush=True)
+    finally:
+        for p in reversed(procs):
+            if p.name != 'logger':
+                p.stop()
+        for p in procs:
+            p.stop()
+        if not dry:
+            time.sleep(3)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--repo', default=str(REPO), help='the sim repo / workspace (default: this checkout)')
+    ap.add_argument('--car-repo', default='~/f1tenth_uj_car', help='f1tenth_uj checkout (moatasem/real-car-tests)')
+    ap.add_argument('--out', default='')
+    ap.add_argument('--laps', type=int, default=7, help='laps per run incl. the standing-start lap 1')
+    ap.add_argument('--only', default='', help='comma list of run names; a trailing * matches a prefix')
+    ap.add_argument('--list', action='store_true')
+    ap.add_argument('--dry-run', action='store_true')
+    a = ap.parse_args()
+    repo = Path(a.repo).expanduser().resolve()
+    car = Path(a.car_repo).expanduser()
+    runs = runs_all()
+    if a.only:
+        keep = [s.strip() for s in a.only.split(',') if s.strip()]
+        runs = [r for r in runs if any(r['name'] == k or (k.endswith('*') and r['name'].startswith(k[:-1]))
+                                       for k in keep)]
+    if a.list:
+        for r in runs:
+            print(f"{r['name']:18s} {r['track']:10s} v_max {r['pp']['v_max']}  delay {r['delay']}  "
+                  f"comp {r['comp']}  {Path(r['line']).name}  -> {r['predict']}")
+        return
+    if not a.dry_run:
+        bad = [p for p in (car / 'tools/real_car_tests/pure_pursuit_driver.py', repo / 'scripts/sim_env.zsh')
+               if not p.exists()]
+        if bad:
+            sys.exit('missing: ' + ', '.join(map(str, bad)))
+        busy = subprocess.run(zsh('ros2 node list', repo), capture_output=True, text=True, timeout=30).stdout
+        if any(n in busy for n in ('/bridge', 'pure_pursuit', 'car_contract_shim')):
+            sys.exit('ROS nodes from another session are running (ros2 node list):\n' + busy +
+                     'Stop them first (Ctrl-C in their terminals).')
+    out = Path(a.out).expanduser() if a.out else Path('~/ga_gym_results').expanduser() / \
+        datetime.now().strftime('%Y%m%d_%H%M')
+    out.mkdir(parents=True, exist_ok=True)
+    print(f'{len(runs)} runs -> {out}  (about {2 + len(runs) * 3} min)')
+    try:
+        for r in runs:
+            one_run(r, repo, car, out, a.laps, a.dry_run)
+    except KeyboardInterrupt:
+        print('\nstopped by Ctrl-C; writing what is done')
+    if not a.dry_run:
+        subprocess.run([sys.executable, str(HERE / 'compare_runs.py'), str(out)])
+
+
+if __name__ == '__main__':
+    main()

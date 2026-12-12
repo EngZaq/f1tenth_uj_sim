@@ -99,7 +99,7 @@ def export(track, P, lim, out_csv):
     with open(out_csv, 'w') as f:
         f.write('x,y,yaw,s,curvature,wall_left_m,wall_right_m\n')
         for row in zip(U[:, 0], U[:, 1], yaw, s, kappa, wl, wr):
-            f.write('%.4f,%.4f,%.5f,%.4f,%.5f,%.3f,%.3f\n' % row)
+            f.write('%.6f,%.6f,%.6f,%.5f,%.6f,%.3f,%.3f\n' % row)
     with open(str(out_csv).replace('.csv', '_speed.csv'), 'w') as f:
         f.write('index,s_m,x_m,y_m,curvature_1pm,planned_speed_mps\n')
         for i, row in enumerate(zip(s, U[:, 0], U[:, 1], kappa, v)):
