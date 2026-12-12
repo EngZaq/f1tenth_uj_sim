@@ -80,3 +80,15 @@ refuted by the Gym:
 | G2-D-ga | `ga_line_D_3mps_lat3.csv` | 3.0 m/s, `a_lat_mps2:=3.0`, `steer_delay_s:=0.25` | marginal: clearance ~0.15 m |
 Pass criteria P1-P4 as in G1. A prediction that fails in the Gym is a result too (the offline model is wrong
 there): record it, do not tune the run until it passes.
+
+## G2 update after G2-B (12 Dec 11:45, before the 3 m/s runs)
+The Gym has NO steering delay (Ahmad, S9), so the 3 m/s predictions above (made with the measured 0.26 s delay)
+cannot be tested by the Gym as it is, and `steer_delay_s 0.25` there would compensate a delay that does not exist.
+`gym/delay_relay.py` adds the measured delay between PP and the shim (PP output remapped to `/pp/drive`).
+3 m/s runs, in this order (fast wrapper, `v_max_mps 3.0 a_lat_mps2 1.5 a_accel_mps2 1.5 a_brake_mps2 1.5`, shim
+`max_speed 3.0`, C lines):
+| Run | delay_relay | PP `steer_delay_s` | Prediction (offline check) |
+|---|---|---|---|
+| G2-C-ga-nodelay / G2-C-tum-nodelay | 0.0 | 0.0 | both clean (no delay anywhere) |
+| G2-C-ga-delay / G2-C-tum-delay | 0.26 | 0.0 | **both fail**: XTE > 0.4 m -> PP stops (0.48 / 0.41 m predicted) |
+| G2-C-ga-comp / G2-C-tum-comp | 0.26 | 0.25 | both clean, XTE ~0.18 m, clearance ~0.33 m, GA ~0.2 s faster |
