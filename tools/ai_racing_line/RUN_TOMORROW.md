@@ -4,7 +4,8 @@ Report: AI project, Gym session · Written 13 Dec 2026 (night before the run)
 
 ## 0. Once: get the code (laptop, `~/f1tenth_sim` = the sim repo + ROS workspace)
 ```bash
-cd ~/f1tenth_sim && git fetch origin && git checkout ai/ga-racing-line && git pull
+cd ~/f1tenth_sim && git checkout ai/ga-racing-line
+git pull ~/Downloads/ai-ga-racing-line-v8.bundle ai/ga-racing-line && git push   # (or: git pull, once Claude can push)
 # the car's Pure Pursuit (unchanged file) lives in the car repo, branch moatasem/real-car-tests
 git -C ~/f1tenth_uj_car fetch && git -C ~/f1tenth_uj_car checkout moatasem/real-car-tests && git -C ~/f1tenth_uj_car pull
 ```
