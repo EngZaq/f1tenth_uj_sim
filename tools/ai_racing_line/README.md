@@ -146,6 +146,20 @@ staying inside the grip budget.
 Race-car speeds reach PP only in simulation: `gym/pp_sim_fast.py --speed-csv`. Gym set: `run_gym_suite.py --only 'F-*'`
 (8 runs, predictions written before running, not run yet). Open: measure a_lat on the car (circle test).
 
+Technical track (Gym map `uj_technical_loop_v1`, 8 corners, 600 gens x 100, 36 control points, corridor 1.0 m,
+`results_formula_technical/`, all 36 runs feasible, seeded and random starts within 0.06 s):
+
+| scenario (v_max 3) | TUM | GA (PP rule) | race-car GA | vs TUM |
+|---|---|---|---|---|
+| C a_lat 1.5 | 15.933 | 16.033 | **15.922** | -0.1 % |
+| D a_lat 3   | 12.130 | 12.010 | **11.943** | -1.5 % |
+| E a_lat 5   | 11.235 | **11.191** | 11.194 | -0.4 % |
+
+Closed loop there (3 laps, 0.26 s delay): in C without compensation the race-car line with its own speeds is clean
+with the lowest tracking error (0.32 m; TUM 0.39 m), while the GA tuned on the PP rule trips the 0.4 m stop rule.
+D is clean for every line only with steer_delay_s 0.25; E at 3 m/s is not clean for any line, TUM included
+(the delay, not the line, is the limit there).
+
 ## Open
 - Gym runs (G1 plan). Real a_lat (circle test at rising speed): until then C–E are "what if".
 - Track changes every race: time to a line on a new map = TUM ~5 s + GA ~60 s per seed (2 cores).

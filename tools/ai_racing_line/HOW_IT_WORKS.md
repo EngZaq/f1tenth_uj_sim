@@ -84,6 +84,21 @@ What it means:
 - This check uses a kinematic car: it cannot slide, so it can not show what happens past the grip limit. The PP
   speeds look faster here only because nothing in this model punishes using more grip than the tyres have.
 
+### Same test on the Gym technical track
+Technical track (Gym map `uj_technical_loop_v1`, 8 corners, 600 gens x 100, 36 control points, corridor 1.0 m,
+`results_formula_technical/`, all 36 runs feasible, seeded and random starts within 0.06 s):
+
+| scenario (v_max 3) | TUM | GA (PP rule) | race-car GA | vs TUM |
+|---|---|---|---|---|
+| C a_lat 1.5 | 15.933 | 16.033 | **15.922** | -0.1 % |
+| D a_lat 3   | 12.130 | 12.010 | **11.943** | -1.5 % |
+| E a_lat 5   | 11.235 | **11.191** | 11.194 | -0.4 % |
+
+Closed loop there (3 laps, 0.26 s delay): in C without compensation the race-car line with its own speeds is clean
+with the lowest tracking error (0.32 m; TUM 0.39 m), while the GA tuned on the PP rule trips the 0.4 m stop rule.
+D is clean for every line only with steer_delay_s 0.25; E at 3 m/s is not clean for any line, TUM included
+(the delay, not the line, is the limit there).
+
 ## 6. Honest limits
 - `a_lat` (cornering grip) is **not measured** on the car yet. Scenario C uses the PP default 1.5 m/s²; D and E are
   "what if". A circle test at rising speed would fix this and decides which line to race.
