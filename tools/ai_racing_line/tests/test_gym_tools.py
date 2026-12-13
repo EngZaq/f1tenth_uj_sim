@@ -140,7 +140,8 @@ def test_compare():
                                      clearance_front_min_m=0.33, flying_lap_mean_s=15.1, pp_stop_reason_ticks={}),
                'clean', 'clean', 'yes'),
               ('G3-C-dga-delay', dict(status='finished', laps=7, collisions=1, xte_max_m=0.2,
-                                      clearance_front_min_m=0.3), 'clean', 'FAIL', 'NO')]
+                                      clearance_front_min_m=0.3), 'clean', 'FAIL', 'NO'),
+              ('G2-B-ga-nodelay', dict(status='stopped_by_user', laps=0), 'clean', 'stopped', '-')]
         for n, s, p, _, _ in mk:
             (Path(d) / n).mkdir()
             (Path(d) / n / 'summary.json').write_text(json.dumps(dict(s, run=n, predict=p)))
@@ -149,11 +150,11 @@ def test_compare():
         for n, _, _, v, h in mk:
             assert rows[n]['verdict'] == v and rows[n]['prediction_held'] == h, (n, rows[n])
         assert (Path(d) / 'RESULTS.md').exists()
-        try:
-            import matplotlib  # noqa: F401  (the figure is optional: compare_runs skips it without matplotlib)
+        from compare_runs import plotting_available
+        if plotting_available():
             assert (Path(d) / 'results.png').exists()
-        except ImportError:
-            print('   (matplotlib not installed: results.png skipped, as designed)')
+        else:
+            print('   (matplotlib does not import here: results.png skipped, as designed)')
         print('OK compare_runs: verdicts and prediction checks')
 
 

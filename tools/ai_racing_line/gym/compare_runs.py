@@ -16,6 +16,8 @@ from pathlib import Path
 def verdict(s):
     if s.get('status') in ('missing_line', 'no_summary'):
         return 'not run'
+    if s.get('status') == 'stopped_by_user':
+        return 'stopped'                     # Ctrl-C: not a result either way
     if s.get('status') != 'finished' or (s.get('collisions') or 0) > 0:
         return 'FAIL'
     if (s.get('xte_max_m') or 9) > 0.30 or (s.get('clearance_front_min_m') or 0) < 0.25 \
@@ -26,7 +28,7 @@ def verdict(s):
 
 def matches(v, pred):
     p = pred.lower()
-    if v == 'not run':
+    if v in ('not run', 'stopped'):
         return '-'
     if p.startswith('fail'):
         return 'yes' if v == 'FAIL' else 'NO'
@@ -71,11 +73,20 @@ def main():
         lines.append(f'| {cond} | {cell("ga")} | {cell("tum")} | {cell("dga")} |')
     (out / 'RESULTS.md').write_text('\n'.join(lines) + '\n')
     print('\n'.join(lines))
-    try:
+    if plotting_available():
         _plot(rows, out / 'results.png')
         print(f'\nwrote {out / "RESULTS.md"}, results.json, results.png')
-    except Exception as e:                                   # plotting is optional
-        print('plot skipped:', e)
+    else:
+        print(f'\nwrote {out / "RESULTS.md"}, results.json (no figure: matplotlib does not import in this Python)')
+
+
+def plotting_available():
+    """matplotlib importable without crashing? Tested in a quiet subprocess: on the team laptop the system
+    matplotlib (apt, built for NumPy 1) aborts with a long NumPy-2 traceback inside the venv."""
+    import subprocess
+    r = subprocess.run([sys.executable, '-c', 'import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot'],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return r.returncode == 0
 
 
 def _plot(rows, png):
@@ -84,7 +95,7 @@ def _plot(rows, png):
     import matplotlib.pyplot as plt
     fig, axs = plt.subplots(1, 2, figsize=(14, 0.45 * len(rows) + 2))
     names = [s['run'] for s in rows]
-    col = {'clean': 'tab:green', 'marginal': 'tab:orange', 'FAIL': 'tab:red', 'not run': '0.7'}
+    col = {'clean': 'tab:green', 'marginal': 'tab:orange', 'FAIL': 'tab:red', 'not run': '0.7', 'stopped': '0.7'}
     c = [col[s['verdict']] for s in rows]
     lap = [s.get('flying_lap_mean_s') or 0 for s in rows]
     xte = [s.get('xte_max_m') or 0 for s in rows]
