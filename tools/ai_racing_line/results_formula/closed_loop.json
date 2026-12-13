@@ -1,0 +1,592 @@
+{
+ "C_3mps_lat1p5": {
+  "TUM, PP speeds | steer_delay_s 0.0": {
+   "planned_lap_s": 9.976,
+   "laps_done": 4,
+   "lap_times_s": [
+    11.1,
+    10.1,
+    10.15,
+    10.05
+   ],
+   "flying_lap_s": 10.1,
+   "xte_max_m": 0.307,
+   "xte_rms_m": 0.095,
+   "heading_err_max_deg": 17.3,
+   "clearance_min_m": 0.385,
+   "v_max_reached": 2.99,
+   "would_stop": false,
+   "first_stops": []
+  },
+  "GA (PP rule), PP speeds | steer_delay_s 0.0": {
+   "planned_lap_s": 9.579,
+   "laps_done": 4,
+   "lap_times_s": [
+    10.8,
+    9.75,
+    9.8,
+    9.75
+   ],
+   "flying_lap_s": 9.767,
+   "xte_max_m": 0.328,
+   "xte_rms_m": 0.107,
+   "heading_err_max_deg": 18.0,
+   "clearance_min_m": 0.542,
+   "v_max_reached": 3.0,
+   "would_stop": false,
+   "first_stops": []
+  },
+  "race-car GA, PP speeds | steer_delay_s 0.0": {
+   "planned_lap_s": 9.643,
+   "laps_done": 4,
+   "lap_times_s": [
+    10.8,
+    9.8,
+    9.8,
+    9.8
+   ],
+   "flying_lap_s": 9.8,
+   "xte_max_m": 0.226,
+   "xte_rms_m": 0.083,
+   "heading_err_max_deg": 11.6,
+   "clearance_min_m": 0.519,
+   "v_max_reached": 3.0,
+   "would_stop": false,
+   "first_stops": []
+  },
+  "race-car GA, race-car speeds | steer_delay_s 0.0": {
+   "planned_lap_s": 10.074,
+   "laps_done": 4,
+   "lap_times_s": [
+    11.2,
+    10.15,
+    10.2,
+    10.1
+   ],
+   "flying_lap_s": 10.15,
+   "xte_max_m": 0.175,
+   "xte_rms_m": 0.065,
+   "heading_err_max_deg": 9.0,
+   "clearance_min_m": 0.531,
+   "v_max_reached": 3.0,
+   "would_stop": false,
+   "first_stops": []
+  },
+  "TUM, PP speeds | steer_delay_s 0.25": {
+   "planned_lap_s": 9.976,
+   "laps_done": 4,
+   "lap_times_s": [
+    10.95,
+    9.95,
+    9.95,
+    9.95
+   ],
+   "flying_lap_s": 9.95,
+   "xte_max_m": 0.058,
+   "xte_rms_m": 0.028,
+   "heading_err_max_deg": 4.0,
+   "clearance_min_m": 0.546,
+   "v_max_reached": 2.99,
+   "would_stop": false,
+   "first_stops": []
+  },
+  "GA (PP rule), PP speeds | steer_delay_s 0.25": {
+   "planned_lap_s": 9.579,
+   "laps_done": 4,
+   "lap_times_s": [
+    10.45,
+    9.35,
+    9.4,
+    9.35
+   ],
+   "flying_lap_s": 9.367,
+   "xte_max_m": 0.067,
+   "xte_rms_m": 0.033,
+   "heading_err_max_deg": 7.3,
+   "clearance_min_m": 0.544,
+   "v_max_reached": 3.0,
+   "would_stop": false,
+   "first_stops": []
+  },
+  "race-car GA, PP speeds | steer_delay_s 0.25": {
+   "planned_lap_s": 9.643,
+   "laps_done": 4,
+   "lap_times_s": [
+    10.5,
+    9.4,
+    9.4,
+    9.4
+   ],
+   "flying_lap_s": 9.4,
+   "xte_max_m": 0.074,
+   "xte_rms_m": 0.039,
+   "heading_err_max_deg": 7.7,
+   "clearance_min_m": 0.509,
+   "v_max_reached": 3.0,
+   "would_stop": false,
+   "first_stops": []
+  },
+  "race-car GA, race-car speeds | steer_delay_s 0.25": {
+   "planned_lap_s": 10.074,
+   "laps_done": 4,
+   "lap_times_s": [
+    10.9,
+    9.85,
+    9.8,
+    9.85
+   ],
+   "flying_lap_s": 9.833,
+   "xte_max_m": 0.065,
+   "xte_rms_m": 0.034,
+   "heading_err_max_deg": 7.3,
+   "clearance_min_m": 0.504,
+   "v_max_reached": 3.0,
+   "would_stop": false,
+   "first_stops": []
+  }
+ },
+ "D_3mps_lat3": {
+  "TUM, PP speeds | steer_delay_s 0.0": {
+   "planned_lap_s": 8.058,
+   "laps_done": 4,
+   "lap_times_s": [
+    9.4,
+    8.85,
+    9.0,
+    9.05
+   ],
+   "flying_lap_s": 8.967,
+   "xte_max_m": 0.843,
+   "xte_rms_m": 0.32,
+   "heading_err_max_deg": 57.7,
+   "clearance_min_m": 0.031,
+   "v_max_reached": 3.0,
+   "would_stop": true,
+   "first_stops": [
+    {
+     "t": 6.3,
+     "s": 14.35,
+     "xte": 0.422,
+     "herr_deg": 9.3
+    },
+    {
+     "t": 6.35,
+     "s": 14.45,
+     "xte": 0.439,
+     "herr_deg": 5.1
+    },
+    {
+     "t": 6.4,
+     "s": 14.55,
+     "xte": 0.447,
+     "herr_deg": 0.9
+    }
+   ]
+  },
+  "GA (PP rule), PP speeds | steer_delay_s 0.0": {
+   "planned_lap_s": 8.018,
+   "laps_done": 4,
+   "lap_times_s": [
+    9.35,
+    8.25,
+    8.8,
+    8.95
+   ],
+   "flying_lap_s": 8.667,
+   "xte_max_m": 0.75,
+   "xte_rms_m": 0.263,
+   "heading_err_max_deg": 49.6,
+   "clearance_min_m": 0.098,
+   "v_max_reached": 3.0,
+   "would_stop": true,
+   "first_stops": [
+    {
+     "t": 6.3,
+     "s": 14.24,
+     "xte": 0.401,
+     "herr_deg": 9.1
+    },
+    {
+     "t": 6.35,
+     "s": 14.34,
+     "xte": 0.419,
+     "herr_deg": 5.3
+    },
+    {
+     "t": 6.4,
+     "s": 14.44,
+     "xte": 0.429,
+     "herr_deg": 1.6
+    }
+   ]
+  },
+  "race-car GA, PP speeds | steer_delay_s 0.0": {
+   "planned_lap_s": 8.079,
+   "laps_done": 4,
+   "lap_times_s": [
+    9.3,
+    8.5,
+    8.75,
+    9.05
+   ],
+   "flying_lap_s": 8.767,
+   "xte_max_m": 0.714,
+   "xte_rms_m": 0.269,
+   "heading_err_max_deg": 48.1,
+   "clearance_min_m": 0.054,
+   "v_max_reached": 3.0,
+   "would_stop": true,
+   "first_stops": [
+    {
+     "t": 15.35,
+     "s": 15.99,
+     "xte": 0.414,
+     "herr_deg": 5.5
+    },
+    {
+     "t": 15.4,
+     "s": 16.09,
+     "xte": 0.422,
+     "herr_deg": 2.1
+    },
+    {
+     "t": 15.45,
+     "s": 16.14,
+     "xte": 0.422,
+     "herr_deg": -2.9
+    }
+   ]
+  },
+  "race-car GA, race-car speeds | steer_delay_s 0.0": {
+   "planned_lap_s": 8.31,
+   "laps_done": 4,
+   "lap_times_s": [
+    9.55,
+    8.7,
+    8.85,
+    8.9
+   ],
+   "flying_lap_s": 8.817,
+   "xte_max_m": 0.724,
+   "xte_rms_m": 0.232,
+   "heading_err_max_deg": 47.0,
+   "clearance_min_m": 0.1,
+   "v_max_reached": 3.0,
+   "would_stop": true,
+   "first_stops": [
+    {
+     "t": 15.45,
+     "s": 15.44,
+     "xte": 0.406,
+     "herr_deg": 1.8
+    },
+    {
+     "t": 15.5,
+     "s": 15.54,
+     "xte": 0.41,
+     "herr_deg": -0.2
+    },
+    {
+     "t": 15.55,
+     "s": 15.64,
+     "xte": 0.408,
+     "herr_deg": -2.3
+    }
+   ]
+  },
+  "TUM, PP speeds | steer_delay_s 0.25": {
+   "planned_lap_s": 8.058,
+   "laps_done": 4,
+   "lap_times_s": [
+    9.15,
+    8.2,
+    8.15,
+    8.15
+   ],
+   "flying_lap_s": 8.167,
+   "xte_max_m": 0.119,
+   "xte_rms_m": 0.061,
+   "heading_err_max_deg": 5.7,
+   "clearance_min_m": 0.578,
+   "v_max_reached": 3.0,
+   "would_stop": false,
+   "first_stops": []
+  },
+  "GA (PP rule), PP speeds | steer_delay_s 0.25": {
+   "planned_lap_s": 8.018,
+   "laps_done": 4,
+   "lap_times_s": [
+    9.1,
+    8.1,
+    8.1,
+    8.05
+   ],
+   "flying_lap_s": 8.083,
+   "xte_max_m": 0.101,
+   "xte_rms_m": 0.063,
+   "heading_err_max_deg": 6.6,
+   "clearance_min_m": 0.567,
+   "v_max_reached": 3.0,
+   "would_stop": false,
+   "first_stops": []
+  },
+  "race-car GA, PP speeds | steer_delay_s 0.25": {
+   "planned_lap_s": 8.079,
+   "laps_done": 4,
+   "lap_times_s": [
+    9.2,
+    8.15,
+    8.2,
+    8.15
+   ],
+   "flying_lap_s": 8.167,
+   "xte_max_m": 0.094,
+   "xte_rms_m": 0.058,
+   "heading_err_max_deg": 5.7,
+   "clearance_min_m": 0.579,
+   "v_max_reached": 3.0,
+   "would_stop": false,
+   "first_stops": []
+  },
+  "race-car GA, race-car speeds | steer_delay_s 0.25": {
+   "planned_lap_s": 8.31,
+   "laps_done": 4,
+   "lap_times_s": [
+    9.4,
+    8.4,
+    8.4,
+    8.4
+   ],
+   "flying_lap_s": 8.4,
+   "xte_max_m": 0.09,
+   "xte_rms_m": 0.052,
+   "heading_err_max_deg": 5.6,
+   "clearance_min_m": 0.572,
+   "v_max_reached": 3.0,
+   "would_stop": false,
+   "first_stops": []
+  }
+ },
+ "E_3mps_lat5": {
+  "TUM, PP speeds | steer_delay_s 0.0": {
+   "planned_lap_s": 7.461,
+   "laps_done": 4,
+   "lap_times_s": [
+    8.95,
+    8.9,
+    8.8,
+    8.9
+   ],
+   "flying_lap_s": 8.867,
+   "xte_max_m": 0.931,
+   "xte_rms_m": 0.41,
+   "heading_err_max_deg": 65.1,
+   "clearance_min_m": 0.0,
+   "v_max_reached": 3.0,
+   "would_stop": true,
+   "first_stops": [
+    {
+     "t": 6.05,
+     "s": 14.5,
+     "xte": 0.413,
+     "herr_deg": 24.8
+    },
+    {
+     "t": 6.1,
+     "s": 14.6,
+     "xte": 0.47,
+     "herr_deg": 20.0
+    },
+    {
+     "t": 6.15,
+     "s": 14.7,
+     "xte": 0.516,
+     "herr_deg": 14.7
+    }
+   ]
+  },
+  "GA (PP rule), PP speeds | steer_delay_s 0.0": {
+   "planned_lap_s": 7.34,
+   "laps_done": 4,
+   "lap_times_s": [
+    8.7,
+    8.15,
+    8.7,
+    8.4
+   ],
+   "flying_lap_s": 8.417,
+   "xte_max_m": 1.015,
+   "xte_rms_m": 0.361,
+   "heading_err_max_deg": 70.1,
+   "clearance_min_m": 0.055,
+   "v_max_reached": 3.0,
+   "would_stop": true,
+   "first_stops": [
+    {
+     "t": 6.1,
+     "s": 14.51,
+     "xte": 0.432,
+     "herr_deg": 13.7
+    },
+    {
+     "t": 6.15,
+     "s": 14.61,
+     "xte": 0.462,
+     "herr_deg": 8.9
+    },
+    {
+     "t": 6.2,
+     "s": 14.71,
+     "xte": 0.481,
+     "herr_deg": 4.2
+    }
+   ]
+  },
+  "race-car GA, PP speeds | steer_delay_s 0.0": {
+   "planned_lap_s": 7.383,
+   "laps_done": 4,
+   "lap_times_s": [
+    8.55,
+    8.0,
+    8.5,
+    8.45
+   ],
+   "flying_lap_s": 8.317,
+   "xte_max_m": 0.869,
+   "xte_rms_m": 0.328,
+   "heading_err_max_deg": 60.4,
+   "clearance_min_m": 0.0,
+   "v_max_reached": 3.0,
+   "would_stop": true,
+   "first_stops": [
+    {
+     "t": 11.5,
+     "s": 8.25,
+     "xte": -0.414,
+     "herr_deg": -9.4
+    },
+    {
+     "t": 11.55,
+     "s": 8.45,
+     "xte": -0.433,
+     "herr_deg": -5.1
+    },
+    {
+     "t": 11.6,
+     "s": 8.6,
+     "xte": -0.442,
+     "herr_deg": -0.9
+    }
+   ]
+  },
+  "race-car GA, race-car speeds | steer_delay_s 0.0": {
+   "planned_lap_s": 7.429,
+   "laps_done": 4,
+   "lap_times_s": [
+    8.6,
+    8.05,
+    8.45,
+    8.45
+   ],
+   "flying_lap_s": 8.317,
+   "xte_max_m": 0.835,
+   "xte_rms_m": 0.317,
+   "heading_err_max_deg": 58.3,
+   "clearance_min_m": 0.005,
+   "v_max_reached": 3.0,
+   "would_stop": true,
+   "first_stops": [
+    {
+     "t": 11.6,
+     "s": 8.35,
+     "xte": -0.417,
+     "herr_deg": -5.9
+    },
+    {
+     "t": 11.65,
+     "s": 8.55,
+     "xte": -0.427,
+     "herr_deg": -1.6
+    },
+    {
+     "t": 11.7,
+     "s": 8.7,
+     "xte": -0.426,
+     "herr_deg": 2.8
+    }
+   ]
+  },
+  "TUM, PP speeds | steer_delay_s 0.25": {
+   "planned_lap_s": 7.461,
+   "laps_done": 4,
+   "lap_times_s": [
+    8.6,
+    7.75,
+    7.75,
+    7.65
+   ],
+   "flying_lap_s": 7.717,
+   "xte_max_m": 0.253,
+   "xte_rms_m": 0.107,
+   "heading_err_max_deg": 9.0,
+   "clearance_min_m": 0.571,
+   "v_max_reached": 3.0,
+   "would_stop": false,
+   "first_stops": []
+  },
+  "GA (PP rule), PP speeds | steer_delay_s 0.25": {
+   "planned_lap_s": 7.34,
+   "laps_done": 4,
+   "lap_times_s": [
+    8.6,
+    7.65,
+    7.65,
+    7.7
+   ],
+   "flying_lap_s": 7.667,
+   "xte_max_m": 0.261,
+   "xte_rms_m": 0.12,
+   "heading_err_max_deg": 8.4,
+   "clearance_min_m": 0.673,
+   "v_max_reached": 3.0,
+   "would_stop": false,
+   "first_stops": []
+  },
+  "race-car GA, PP speeds | steer_delay_s 0.25": {
+   "planned_lap_s": 7.383,
+   "laps_done": 4,
+   "lap_times_s": [
+    8.55,
+    7.6,
+    7.55,
+    7.55
+   ],
+   "flying_lap_s": 7.567,
+   "xte_max_m": 0.175,
+   "xte_rms_m": 0.082,
+   "heading_err_max_deg": 5.8,
+   "clearance_min_m": 0.636,
+   "v_max_reached": 3.0,
+   "would_stop": false,
+   "first_stops": []
+  },
+  "race-car GA, race-car speeds | steer_delay_s 0.25": {
+   "planned_lap_s": 7.429,
+   "laps_done": 4,
+   "lap_times_s": [
+    8.6,
+    7.6,
+    7.6,
+    7.55
+   ],
+   "flying_lap_s": 7.583,
+   "xte_max_m": 0.141,
+   "xte_rms_m": 0.075,
+   "heading_err_max_deg": 5.1,
+   "clearance_min_m": 0.637,
+   "v_max_reached": 3.0,
+   "would_stop": false,
+   "first_stops": []
+  }
+ }
+}

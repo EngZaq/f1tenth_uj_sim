@@ -1,0 +1,741 @@
+{
+ "model": "friction ellipse (line.speed_profile_gg)",
+ "gens": 1500,
+ "pop": 100,
+ "seeds": 3,
+ "runtime_s": 2303.9,
+ "scenarios": {
+  "C_3mps_lat1p5": {
+   "limits": {
+    "v_max": 3.0,
+    "a_lat": 1.5,
+    "a_accel": 1.5,
+    "a_brake": 0.89,
+    "a_brake_slope": 0.68,
+    "k_left": 1.1897,
+    "k_right": 1.0653,
+    "gg": true
+   },
+   "lines": {
+    "TUM min curvature": {
+     "race_car_model": {
+      "lap_s": 10.352,
+      "feasible": true,
+      "length_m": 21.952,
+      "steer_use_pct": 76.7,
+      "phases": {
+       "braking_pct": 36.4,
+       "accelerating_pct": 47.2,
+       "cornering_at_limit_pct": 1.4,
+       "flat_out_at_v_max_pct": 14.7,
+       "peak_combined_grip": 1.01
+      },
+      "corners": [
+       {
+        "from_m": 3.3,
+        "to_m": 7.3,
+        "turn": "right",
+        "entry": 0.7,
+        "apex": 0.0,
+        "exit": 0.65,
+        "apex_after_middle_m": -0.2,
+        "slowest_after_middle_m": -0.35,
+        "min_speed": 1.36,
+        "exit_speed": 2.15
+       },
+       {
+        "from_m": 15.3,
+        "to_m": 17.7,
+        "turn": "right",
+        "entry": 0.75,
+        "apex": 0.0,
+        "exit": 0.64,
+        "apex_after_middle_m": 0.05,
+        "slowest_after_middle_m": 0.0,
+        "min_speed": 1.35,
+        "exit_speed": 1.84
+       }
+      ],
+      "out_in_out_corners": "2 of 2",
+      "mean_apex_after_middle_m": -0.08
+     },
+     "pp_rule_lap_s": 9.934
+    },
+    "GA, car PP speed rule": {
+     "race_car_model": {
+      "lap_s": 10.085,
+      "feasible": true,
+      "length_m": 21.4,
+      "steer_use_pct": 96.5,
+      "phases": {
+       "braking_pct": 32.6,
+       "accelerating_pct": 44.5,
+       "cornering_at_limit_pct": 2.6,
+       "flat_out_at_v_max_pct": 20.5,
+       "peak_combined_grip": 1.0
+      },
+      "corners": [
+       {
+        "from_m": 3.3,
+        "to_m": 7.3,
+        "turn": "right",
+        "entry": 0.54,
+        "apex": 0.01,
+        "exit": 0.5,
+        "apex_after_middle_m": -0.35,
+        "slowest_after_middle_m": -0.5,
+        "min_speed": 1.21,
+        "exit_speed": 2.27
+       },
+       {
+        "from_m": 15.3,
+        "to_m": 17.7,
+        "turn": "right",
+        "entry": 0.66,
+        "apex": 0.01,
+        "exit": 0.39,
+        "apex_after_middle_m": 0.05,
+        "slowest_after_middle_m": 0.05,
+        "min_speed": 1.21,
+        "exit_speed": 1.82
+       }
+      ],
+      "out_in_out_corners": "0 of 2",
+      "mean_apex_after_middle_m": -0.15
+     },
+     "pp_rule_lap_s": 9.498
+    },
+    "GA race-car (friction ellipse)": {
+     "race_car_model": {
+      "lap_s": 10.074,
+      "feasible": true,
+      "length_m": 21.348,
+      "steer_use_pct": 96.8,
+      "phases": {
+       "braking_pct": 31.4,
+       "accelerating_pct": 43.5,
+       "cornering_at_limit_pct": 2.4,
+       "flat_out_at_v_max_pct": 23.0,
+       "peak_combined_grip": 1.01
+      },
+      "corners": [
+       {
+        "from_m": 3.3,
+        "to_m": 7.3,
+        "turn": "right",
+        "entry": 0.55,
+        "apex": 0.01,
+        "exit": 0.46,
+        "apex_after_middle_m": -0.2,
+        "slowest_after_middle_m": -0.4,
+        "min_speed": 1.21,
+        "exit_speed": 2.31
+       },
+       {
+        "from_m": 15.3,
+        "to_m": 17.7,
+        "turn": "right",
+        "entry": 0.6,
+        "apex": 0.01,
+        "exit": 0.43,
+        "apex_after_middle_m": 0.0,
+        "slowest_after_middle_m": 0.0,
+        "min_speed": 1.21,
+        "exit_speed": 1.75
+       }
+      ],
+      "out_in_out_corners": "0 of 2",
+      "mean_apex_after_middle_m": -0.1
+     },
+     "pp_rule_lap_s": 9.537
+    }
+   },
+   "ga_runs": [
+    {
+     "model": "ellipse",
+     "variant": "seeded",
+     "seed": 1,
+     "lap_s": 10.098,
+     "feasible": true,
+     "secs": 307
+    },
+    {
+     "model": "ellipse",
+     "variant": "seeded",
+     "seed": 2,
+     "lap_s": 10.093,
+     "feasible": true,
+     "secs": 305
+    },
+    {
+     "model": "ellipse",
+     "variant": "seeded",
+     "seed": 3,
+     "lap_s": 10.077,
+     "feasible": true,
+     "secs": 304
+    },
+    {
+     "model": "ellipse",
+     "variant": "random",
+     "seed": 1,
+     "lap_s": 10.074,
+     "feasible": true,
+     "secs": 304
+    },
+    {
+     "model": "ellipse",
+     "variant": "random",
+     "seed": 2,
+     "lap_s": 10.075,
+     "feasible": true,
+     "secs": 305
+    },
+    {
+     "model": "ellipse",
+     "variant": "random",
+     "seed": 3,
+     "lap_s": 10.078,
+     "feasible": true,
+     "secs": 301
+    },
+    {
+     "model": "pp_rule",
+     "variant": "seeded",
+     "seed": 1,
+     "lap_s": 9.512,
+     "feasible": true,
+     "secs": 154
+    },
+    {
+     "model": "pp_rule",
+     "variant": "seeded",
+     "seed": 2,
+     "lap_s": 9.498,
+     "feasible": true,
+     "secs": 161
+    },
+    {
+     "model": "pp_rule",
+     "variant": "seeded",
+     "seed": 3,
+     "lap_s": 9.532,
+     "feasible": true,
+     "secs": 151
+    },
+    {
+     "model": "pp_rule",
+     "variant": "random",
+     "seed": 1,
+     "lap_s": 9.549,
+     "feasible": true,
+     "secs": 160
+    },
+    {
+     "model": "pp_rule",
+     "variant": "random",
+     "seed": 2,
+     "lap_s": 9.507,
+     "feasible": true,
+     "secs": 144
+    },
+    {
+     "model": "pp_rule",
+     "variant": "random",
+     "seed": 3,
+     "lap_s": 9.498,
+     "feasible": true,
+     "secs": 144
+    }
+   ]
+  },
+  "D_3mps_lat3": {
+   "limits": {
+    "v_max": 3.0,
+    "a_lat": 3.0,
+    "a_accel": 1.5,
+    "a_brake": 0.89,
+    "a_brake_slope": 0.68,
+    "k_left": 1.1897,
+    "k_right": 1.0653,
+    "gg": true
+   },
+   "lines": {
+    "TUM min curvature": {
+     "race_car_model": {
+      "lap_s": 8.336,
+      "feasible": true,
+      "length_m": 21.952,
+      "steer_use_pct": 76.7,
+      "phases": {
+       "braking_pct": 24.2,
+       "accelerating_pct": 32.6,
+       "cornering_at_limit_pct": 1.3,
+       "flat_out_at_v_max_pct": 41.6,
+       "peak_combined_grip": 1.01
+      },
+      "corners": [
+       {
+        "from_m": 3.3,
+        "to_m": 7.3,
+        "turn": "right",
+        "entry": 0.7,
+        "apex": 0.0,
+        "exit": 0.65,
+        "apex_after_middle_m": -0.2,
+        "slowest_after_middle_m": -0.3,
+        "min_speed": 1.92,
+        "exit_speed": 2.79
+       },
+       {
+        "from_m": 15.3,
+        "to_m": 17.7,
+        "turn": "right",
+        "entry": 0.75,
+        "apex": 0.0,
+        "exit": 0.64,
+        "apex_after_middle_m": 0.05,
+        "slowest_after_middle_m": 0.0,
+        "min_speed": 1.92,
+        "exit_speed": 2.45
+       }
+      ],
+      "out_in_out_corners": "2 of 2",
+      "mean_apex_after_middle_m": -0.08
+     },
+     "pp_rule_lap_s": 8.044
+    },
+    "GA, car PP speed rule": {
+     "race_car_model": {
+      "lap_s": 8.36,
+      "feasible": true,
+      "length_m": 21.534,
+      "steer_use_pct": 93.3,
+      "phases": {
+       "braking_pct": 24.8,
+       "accelerating_pct": 33.9,
+       "cornering_at_limit_pct": 1.7,
+       "flat_out_at_v_max_pct": 39.6,
+       "peak_combined_grip": 1.0
+      },
+      "corners": [
+       {
+        "from_m": 3.3,
+        "to_m": 7.3,
+        "turn": "right",
+        "entry": 0.61,
+        "apex": 0.01,
+        "exit": 0.59,
+        "apex_after_middle_m": -0.3,
+        "slowest_after_middle_m": -0.45,
+        "min_speed": 1.74,
+        "exit_speed": 2.76
+       },
+       {
+        "from_m": 15.3,
+        "to_m": 17.7,
+        "turn": "right",
+        "entry": 0.77,
+        "apex": 0.02,
+        "exit": 0.41,
+        "apex_after_middle_m": 0.1,
+        "slowest_after_middle_m": 0.0,
+        "min_speed": 1.8,
+        "exit_speed": 2.36
+       }
+      ],
+      "out_in_out_corners": "0 of 2",
+      "mean_apex_after_middle_m": -0.1
+     },
+     "pp_rule_lap_s": 7.964
+    },
+    "GA race-car (friction ellipse)": {
+     "race_car_model": {
+      "lap_s": 8.31,
+      "feasible": true,
+      "length_m": 22.039,
+      "steer_use_pct": 73.3,
+      "phases": {
+       "braking_pct": 25.1,
+       "accelerating_pct": 32.4,
+       "cornering_at_limit_pct": 1.2,
+       "flat_out_at_v_max_pct": 41.3,
+       "peak_combined_grip": 1.0
+      },
+      "corners": [
+       {
+        "from_m": 3.3,
+        "to_m": 7.3,
+        "turn": "right",
+        "entry": 0.75,
+        "apex": 0.0,
+        "exit": 0.67,
+        "apex_after_middle_m": -0.25,
+        "slowest_after_middle_m": -0.2,
+        "min_speed": 2.04,
+        "exit_speed": 2.8
+       },
+       {
+        "from_m": 15.3,
+        "to_m": 17.7,
+        "turn": "right",
+        "entry": 0.77,
+        "apex": 0.01,
+        "exit": 0.64,
+        "apex_after_middle_m": 0.05,
+        "slowest_after_middle_m": -0.05,
+        "min_speed": 1.96,
+        "exit_speed": 2.42
+       }
+      ],
+      "out_in_out_corners": "2 of 2",
+      "mean_apex_after_middle_m": -0.1
+     },
+     "pp_rule_lap_s": 8.063
+    }
+   },
+   "ga_runs": [
+    {
+     "model": "ellipse",
+     "variant": "seeded",
+     "seed": 1,
+     "lap_s": 8.31,
+     "feasible": true,
+     "secs": 357
+    },
+    {
+     "model": "ellipse",
+     "variant": "seeded",
+     "seed": 2,
+     "lap_s": 8.311,
+     "feasible": true,
+     "secs": 328
+    },
+    {
+     "model": "ellipse",
+     "variant": "seeded",
+     "seed": 3,
+     "lap_s": 8.312,
+     "feasible": true,
+     "secs": 351
+    },
+    {
+     "model": "ellipse",
+     "variant": "random",
+     "seed": 1,
+     "lap_s": 8.313,
+     "feasible": true,
+     "secs": 343
+    },
+    {
+     "model": "ellipse",
+     "variant": "random",
+     "seed": 2,
+     "lap_s": 8.322,
+     "feasible": true,
+     "secs": 355
+    },
+    {
+     "model": "ellipse",
+     "variant": "random",
+     "seed": 3,
+     "lap_s": 8.313,
+     "feasible": true,
+     "secs": 368
+    },
+    {
+     "model": "pp_rule",
+     "variant": "seeded",
+     "seed": 1,
+     "lap_s": 7.98,
+     "feasible": true,
+     "secs": 140
+    },
+    {
+     "model": "pp_rule",
+     "variant": "seeded",
+     "seed": 2,
+     "lap_s": 7.972,
+     "feasible": true,
+     "secs": 139
+    },
+    {
+     "model": "pp_rule",
+     "variant": "seeded",
+     "seed": 3,
+     "lap_s": 7.981,
+     "feasible": true,
+     "secs": 146
+    },
+    {
+     "model": "pp_rule",
+     "variant": "random",
+     "seed": 1,
+     "lap_s": 7.972,
+     "feasible": true,
+     "secs": 144
+    },
+    {
+     "model": "pp_rule",
+     "variant": "random",
+     "seed": 2,
+     "lap_s": 7.968,
+     "feasible": true,
+     "secs": 145
+    },
+    {
+     "model": "pp_rule",
+     "variant": "random",
+     "seed": 3,
+     "lap_s": 7.964,
+     "feasible": true,
+     "secs": 146
+    }
+   ]
+  },
+  "E_3mps_lat5": {
+   "limits": {
+    "v_max": 3.0,
+    "a_lat": 5.0,
+    "a_accel": 1.5,
+    "a_brake": 0.89,
+    "a_brake_slope": 0.68,
+    "k_left": 1.1897,
+    "k_right": 1.0653,
+    "gg": true
+   },
+   "lines": {
+    "TUM min curvature": {
+     "race_car_model": {
+      "lap_s": 7.554,
+      "feasible": true,
+      "length_m": 21.952,
+      "steer_use_pct": 76.7,
+      "phases": {
+       "braking_pct": 12.3,
+       "accelerating_pct": 17.2,
+       "cornering_at_limit_pct": 1.1,
+       "flat_out_at_v_max_pct": 69.5,
+       "peak_combined_grip": 1.0
+      },
+      "corners": [
+       {
+        "from_m": 3.3,
+        "to_m": 7.3,
+        "turn": "right",
+        "entry": 0.7,
+        "apex": 0.0,
+        "exit": 0.65,
+        "apex_after_middle_m": -0.2,
+        "slowest_after_middle_m": -0.35,
+        "min_speed": 2.47,
+        "exit_speed": 3.0
+       },
+       {
+        "from_m": 15.3,
+        "to_m": 17.7,
+        "turn": "right",
+        "entry": 0.75,
+        "apex": 0.0,
+        "exit": 0.64,
+        "apex_after_middle_m": 0.05,
+        "slowest_after_middle_m": 0.0,
+        "min_speed": 2.47,
+        "exit_speed": 2.97
+       }
+      ],
+      "out_in_out_corners": "2 of 2",
+      "mean_apex_after_middle_m": -0.08
+     },
+     "pp_rule_lap_s": 7.446
+    },
+    "GA, car PP speed rule": {
+     "race_car_model": {
+      "lap_s": 7.469,
+      "feasible": true,
+      "length_m": 21.411,
+      "steer_use_pct": 82.2,
+      "phases": {
+       "braking_pct": 15.1,
+       "accelerating_pct": 21.5,
+       "cornering_at_limit_pct": 1.4,
+       "flat_out_at_v_max_pct": 62.1,
+       "peak_combined_grip": 1.0
+      },
+      "corners": [
+       {
+        "from_m": 3.3,
+        "to_m": 7.3,
+        "turn": "right",
+        "entry": 0.62,
+        "apex": 0.01,
+        "exit": 0.46,
+        "apex_after_middle_m": -0.2,
+        "slowest_after_middle_m": -0.4,
+        "min_speed": 2.39,
+        "exit_speed": 3.0
+       },
+       {
+        "from_m": 15.3,
+        "to_m": 17.7,
+        "turn": "right",
+        "entry": 0.72,
+        "apex": 0.01,
+        "exit": 0.47,
+        "apex_after_middle_m": 0.05,
+        "slowest_after_middle_m": 0.0,
+        "min_speed": 2.39,
+        "exit_speed": 2.82
+       }
+      ],
+      "out_in_out_corners": "0 of 2",
+      "mean_apex_after_middle_m": -0.08
+     },
+     "pp_rule_lap_s": 7.329
+    },
+    "GA race-car (friction ellipse)": {
+     "race_car_model": {
+      "lap_s": 7.429,
+      "feasible": true,
+      "length_m": 21.848,
+      "steer_use_pct": 67.7,
+      "phases": {
+       "braking_pct": 13.3,
+       "accelerating_pct": 19.7,
+       "cornering_at_limit_pct": 2.4,
+       "flat_out_at_v_max_pct": 64.8,
+       "peak_combined_grip": 1.0
+      },
+      "corners": [
+       {
+        "from_m": 3.3,
+        "to_m": 7.3,
+        "turn": "right",
+        "entry": 0.73,
+        "apex": 0.0,
+        "exit": 0.58,
+        "apex_after_middle_m": -0.2,
+        "slowest_after_middle_m": -0.1,
+        "min_speed": 2.75,
+        "exit_speed": 3.0
+       },
+       {
+        "from_m": 15.3,
+        "to_m": 17.7,
+        "turn": "right",
+        "entry": 0.78,
+        "apex": 0.01,
+        "exit": 0.63,
+        "apex_after_middle_m": 0.05,
+        "slowest_after_middle_m": 0.0,
+        "min_speed": 2.63,
+        "exit_speed": 2.89
+       }
+      ],
+      "out_in_out_corners": "1 of 2",
+      "mean_apex_after_middle_m": -0.08
+     },
+     "pp_rule_lap_s": 7.38
+    }
+   },
+   "ga_runs": [
+    {
+     "model": "ellipse",
+     "variant": "seeded",
+     "seed": 1,
+     "lap_s": 7.432,
+     "feasible": true,
+     "secs": 354
+    },
+    {
+     "model": "ellipse",
+     "variant": "seeded",
+     "seed": 2,
+     "lap_s": 7.432,
+     "feasible": true,
+     "secs": 345
+    },
+    {
+     "model": "ellipse",
+     "variant": "seeded",
+     "seed": 3,
+     "lap_s": 7.429,
+     "feasible": true,
+     "secs": 347
+    },
+    {
+     "model": "ellipse",
+     "variant": "random",
+     "seed": 1,
+     "lap_s": 7.442,
+     "feasible": true,
+     "secs": 336
+    },
+    {
+     "model": "ellipse",
+     "variant": "random",
+     "seed": 2,
+     "lap_s": 7.436,
+     "feasible": true,
+     "secs": 338
+    },
+    {
+     "model": "ellipse",
+     "variant": "random",
+     "seed": 3,
+     "lap_s": 7.434,
+     "feasible": true,
+     "secs": 345
+    },
+    {
+     "model": "pp_rule",
+     "variant": "seeded",
+     "seed": 1,
+     "lap_s": 7.337,
+     "feasible": true,
+     "secs": 169
+    },
+    {
+     "model": "pp_rule",
+     "variant": "seeded",
+     "seed": 2,
+     "lap_s": 7.338,
+     "feasible": true,
+     "secs": 164
+    },
+    {
+     "model": "pp_rule",
+     "variant": "seeded",
+     "seed": 3,
+     "lap_s": 7.33,
+     "feasible": true,
+     "secs": 177
+    },
+    {
+     "model": "pp_rule",
+     "variant": "random",
+     "seed": 1,
+     "lap_s": 7.329,
+     "feasible": true,
+     "secs": 174
+    },
+    {
+     "model": "pp_rule",
+     "variant": "random",
+     "seed": 2,
+     "lap_s": 7.341,
+     "feasible": true,
+     "secs": 165
+    },
+    {
+     "model": "pp_rule",
+     "variant": "random",
+     "seed": 3,
+     "lap_s": 7.339,
+     "feasible": true,
+     "secs": 162
+    }
+   ]
+  }
+ }
+}

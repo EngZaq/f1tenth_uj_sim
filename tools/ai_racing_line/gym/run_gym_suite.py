@@ -32,15 +32,16 @@ REPO = HERE.parents[2]
 TECH = 'tools/ai_racing_line/results_gym_technical'
 HALL = 'tools/ai_racing_line/results'
 DGA = 'tools/ai_racing_line/results_dga'
+FORM = 'tools/ai_racing_line/results_formula'
 MAPS = dict(technical='maps/uj_technical_loop_v1.yaml', hall='reference/real_car/maps_20261210/map_clean.yaml')
 
 PP_B = dict(v_max=1.5, a_lat=1.5, a_accel=0.5, a_brake=1.0)
 PP_C = dict(v_max=3.0, a_lat=1.5, a_accel=1.5, a_brake=1.5)
 
 
-def R(name, track, line, pp, delay, comp, predict, wheelbase=None):
+def R(name, track, line, pp, delay, comp, predict, wheelbase=None, speed_csv=None):
     return dict(name=name, track=track, line=line, pp=pp, delay=delay, comp=comp, predict=predict,
-                wheelbase=wheelbase)
+                wheelbase=wheelbase, speed_csv=speed_csv)
 
 
 def runs_all():
@@ -79,7 +80,45 @@ def runs_all():
     for k, f in (('ga', f'{HALL}/ga_line_C_3mps_lat1p5.csv'), ('tum', f'{HALL}/tum_mincurv_line_C_3mps_lat1p5.csv')):
         r.append(R(f'H-C-{k}-delay', 'hall', f, PP_C, 0.26, 0.0,
                    'clean but XTE > 0.30 m (offline: GA 0.39, TUM 0.33); slower or less margin than DGA'))
+    r += runs_formula()
     return r
+
+
+def runs_formula():
+    """14 Dec: race-car (friction ellipse) GA lines from formula_line.py (1500 generations), real hall map.
+    'speeds' = PP follows the line's race-car speed file (pp_sim_fast --speed-csv); 'line' = the new line with PP's
+    own speed rule. Compensated runs tell PP the Gym car's wheelbase 0.33 m (suite 2 finding). D without
+    compensation is left out: offline every line stops there (XTE > 0.7 m)."""
+    r = []
+    for sc, pp, tag, comps in (('C_3mps_lat1p5', PP_C, 'C', (0.0, 0.25)), ('D_3mps_lat3', dict(PP_C, a_lat=3.0), 'D', (0.25,))):
+        line = f'{FORM}/ga_formula_line_{sc}.csv'
+        spd = line.replace('.csv', '_speed.csv')
+        for comp in comps:
+            ct = 'comp-wb33' if comp else 'delay'
+            wb = 0.33 if comp else None
+            if tag == 'C':        # TUM baseline from the same export (same precision, same speed rule as the car)
+                name = f'F-C-tum-{ct}'
+                r.append(R(name, 'hall', f'{FORM}/tum_line_{sc}.csv', pp, 0.26, comp, FORMULA_PREDICTIONS[name],
+                           wheelbase=wb))
+            for kind, sp in (('speeds', spd), ('line', None)):
+                name = f'F-{tag}-formula-{kind}-{ct}'
+                r.append(R(name, 'hall', line, pp, 0.26, comp, FORMULA_PREDICTIONS[name], wheelbase=wb, speed_csv=sp))
+    return r
+
+
+# Written 14 Dec from closed_loop_formula.py (offline: kinematic car, real 0.26 s delay, wheelbase 0.26), BEFORE any
+# Gym run. Offline flying laps; suite 2 found the Gym ~5 % slower than the offline model on the hall map.
+# Baselines in the same model: TUM C no comp 10.10 s / XTE 0.31 m; TUM C comp 9.95 s; TUM D comp 8.17 s.
+FORMULA_PREDICTIONS = {
+    'F-C-tum-delay': 'clean, XTE ~0.31 m, offline 10.10 s (the baseline)',
+    'F-C-tum-comp-wb33': 'clean, XTE ~0.06 m, offline 9.95 s (the baseline)',
+    'F-C-formula-speeds-delay': 'clean, XTE ~0.18 m (TUM 0.31), offline 10.15 s',
+    'F-C-formula-line-delay': 'clean, XTE ~0.23 m, offline 9.80 s (faster than H-C-tum-delay)',
+    'F-C-formula-speeds-comp-wb33': 'clean, XTE <= 0.10 m, offline 9.83 s',
+    'F-C-formula-line-comp-wb33': 'clean, XTE <= 0.10 m, offline 9.40 s',
+    'F-D-formula-speeds-comp-wb33': 'clean, XTE ~0.09 m, offline 8.40 s',
+    'F-D-formula-line-comp-wb33': 'clean, XTE ~0.09 m, offline 8.17 s',
+}
 
 
 def zsh(cmd, repo):
@@ -123,7 +162,7 @@ def one_run(run, repo, car_repo, out, laps, dry):
         print(f'  SKIP: {line} not found')
         return
     pp = run['pp']
-    fast = pp['v_max'] > 1.5 or run.get('wheelbase') is not None
+    fast = pp['v_max'] > 1.5 or run.get('wheelbase') is not None or run.get('speed_csv') is not None
     # planned lap from the line's own speed file is unknown here; timeout = generous per-lap budget
     lap_budget = 45.0 if pp['v_max'] <= 1.5 else 30.0
     timeout = 20.0 + lap_budget * (laps + 1)
@@ -139,6 +178,8 @@ def one_run(run, repo, car_repo, out, laps, dry):
               f'-p a_brake_mps2:={pp["a_brake"]} -p steer_delay_s:={run["comp"]}')
     if fast:
         wb = f'--wheelbase {run["wheelbase"]} ' if run.get('wheelbase') is not None else ''
+        if run.get('speed_csv'):
+            wb += f'--speed-csv {q(str(repo / run["speed_csv"]))} '
         ppc = (f'python3 tools/ai_racing_line/gym/pp_sim_fast.py --car-repo {q(str(car_repo))} --ceiling 3.5 '
                f'{wb}{ppargs}')
     else:

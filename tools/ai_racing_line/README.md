@@ -121,6 +121,31 @@ Exported lines: `results_dga/dga_line_<track>_C_delay26_comp<00|25>.csv` (team f
 `gym/run_gym_suite.py` (15 runs, auto-stop, results table), `gym/compare_runs.py`, `tests/test_gym_tools.py`
 (offline tests with a fake rclpy: logger laps / stall / collisions, relay delay, compare, suite CLI).
 
+## Race-car GA, friction ellipse (14 Dec, `formula_line.py`, `results_formula/`) — plain explanation: HOW_IT_WORKS.md
+Goal: the car should take corners like a race car (brake straight, carry speed through the apex, accelerate out).
+`line.py` gained `Limits(gg=True)`: one grip budget shared by cornering and braking/accelerating
+((a_x/a_long)^2 + (a_y/a_lat)^2 <= 1, Velenis & Tsiotras 2008; Kapania et al. 2016; Heilmeier et al. 2019).
+The PP rule lets the car brake fully *and* corner at the limit at once, which a tyre cannot do.
+`formula_line.py` runs the GA with that model and, with the same budget, the GA with the PP rule, then judges all
+lines with the race-car model. Hall map, 1500 gens x 100, 3 seeded + 3 random runs each, all 36 feasible,
+runs agree within 0.03 s (600 gens gave the same numbers: converged).
+
+| scenario (v_max 3) | TUM | GA (PP rule) | race-car GA | vs TUM |
+|---|---|---|---|---|
+| C a_lat 1.5 | 10.352 | 10.085 | **10.074** | -2.7 % |
+| D a_lat 3   | 8.336  | 8.360  | **8.310**  | -0.3 % |
+| E a_lat 5   | 7.554  | 7.469  | **7.429**  | -1.6 % |
+
+The GA tuned on the PP rule loses to TUM in D under shared grip: the wrong car model gives a worse line.
+Race-car line in D: out-in-out in both hairpins, hairpin minimum 2.04 m/s (TUM 1.92, GA-PP 1.71); see
+`formula_*.png` (red brake / green accelerate) and `speed_*.png`.
+Closed loop (`closed_loop_formula.py`, `results_formula/closed_loop.txt`, 0.26 s delay, 4 laps): C without
+compensation all clean (TUM 10.10 s XTE 0.31; race-car line + PP speeds 9.80 s XTE 0.23; + race-car speeds 10.15 s
+XTE 0.18). With steer_delay_s 0.25 all clean in C, D, E. The kinematic model cannot slide, so it cannot reward
+staying inside the grip budget.
+Race-car speeds reach PP only in simulation: `gym/pp_sim_fast.py --speed-csv`. Gym set: `run_gym_suite.py --only 'F-*'`
+(8 runs, predictions written before running, not run yet). Open: measure a_lat on the car (circle test).
+
 ## Open
 - Gym runs (G1 plan). Real a_lat (circle test at rising speed): until then C–E are "what if".
 - Track changes every race: time to a line on a new map = TUM ~5 s + GA ~60 s per seed (2 cores).

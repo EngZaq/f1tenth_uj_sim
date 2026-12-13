@@ -33,7 +33,6 @@ import numpy as np
 from ga import GAParams, run_ga
 from line import Limits, geometry, score_polyline, speed_profile
 from track import build_track, resample_closed, track_from_xy
-from tum_baseline import tum_min_curv
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -196,7 +195,8 @@ def main():
         for k in list(SCENARIOS):
             if k not in a.scenarios.split(','):
                 del SCENARIOS[k]
-    track = build_track(a.map, a.path, max_dev=a.max_dev)
+    from tum_baseline import tum_min_curv      # needs trajectory_planning_helpers; imported here so other
+    track = build_track(a.map, a.path, max_dev=a.max_dev)   # scripts can reuse this module without it
     tum_P, tum_hist = tum_min_curv(track, KAPPA_TUM)
     jobs = [(n, v, s + 1, a.gens) for n in SCENARIOS for v in ('seeded', 'random') for s in range(a.seeds)]
     with Pool(2, initializer=_init, initargs=(a.map, a.path, tum_P, a.max_dev, a.controls)) as pool:

@@ -5,7 +5,7 @@ The car file caps every speed parameter at SPEED_CEILING = 1.5 m/s (= the mux ce
 To test the GA line at 2-3 m/s in the Gym, this wrapper imports the car's module, raises that ONE constant in memory
 and starts its node. The car file on disk is not touched, and this file must never run on the car.
 
-  python3 pp_sim_fast.py --car-repo ~/f1tenth_uj_car --ceiling 3.5 [--wheelbase 0.33] --ros-args -p path_csv:=... -p v_max_mps:=3.0 ...
+  python3 pp_sim_fast.py --car-repo ~/f1tenth_uj_car --ceiling 3.5 [--wheelbase 0.33] [--speed-csv F] --ros-args -p path_csv:=... -p v_max_mps:=3.0 ...
 """
 import sys
 from pathlib import Path
@@ -16,6 +16,7 @@ def main():
     car = Path('~/f1tenth_uj_car').expanduser()
     ceiling = 3.5
     wheelbase = None
+    speed_csv = None
     rest = []
     i = 0
     while i < len(argv):
@@ -24,6 +25,9 @@ def main():
             i += 2
         elif argv[i] == '--wheelbase':
             wheelbase = float(argv[i + 1])
+            i += 2
+        elif argv[i] == '--speed-csv':
+            speed_csv = Path(argv[i + 1]).expanduser()
             i += 2
         elif argv[i] == '--ceiling':
             ceiling = float(argv[i + 1])
@@ -48,6 +52,27 @@ def main():
             return wheelbase if key == 'vehicle.wheelbase_m' else get0(cfg, key, *a, **k)
         pp.vp.get = get
         print('SIMULATION ONLY: PP wheelbase -> %.3f m' % wheelbase, flush=True)
+    if speed_csv is not None:
+        # Race-car speeds (formula_line.py, friction ellipse): PP follows the planned_speed_mps of the line's speed
+        # file instead of its own rule. Same points as the line CSV (both written by run_all.export), so the profile
+        # is taken by index; still capped at v_max_mps and at the ceiling. Sim only, like everything in this file.
+        import numpy as np
+        sp = np.genfromtxt(speed_csv, delimiter=',', names=True)['planned_speed_mps']
+        prof0 = pp.speed_profile
+
+        def speed_profile(path, v_max, a_lat, a_accel, a_brake):
+            v, info = prof0(path, v_max, a_lat, a_accel, a_brake)
+            if len(sp) != path['n']:
+                raise SystemExit('speed file has %d points, line %d: use the _speed.csv written with this line'
+                                 % (len(sp), path['n']))
+            v = np.minimum(sp, v_max)
+            vv = 0.5 * (v + np.roll(v, -1))
+            info = dict(info, lap_time_s=round(float(np.sum(path['seg'] / np.maximum(vv, 1e-3))), 2),
+                        v_min=round(float(v.min()), 3), v_max=round(float(v.max()), 3), speed_file=str(speed_csv))
+            return v, info
+        pp.speed_profile = speed_profile
+        print('SIMULATION ONLY: PP speeds from %s (%d points, %.2f-%.2f m/s)' % (speed_csv, len(sp), sp.min(),
+                                                                                 sp.max()), flush=True)
     sys.argv = [pp.__file__] + rest
     return pp.main()
 

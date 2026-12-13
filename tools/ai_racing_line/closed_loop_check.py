@@ -38,9 +38,15 @@ def wrap(a):
 
 
 def run(line, gm, v_max, a_lat, a_accel, a_brake, laps=3, steer_delay=0.26, steer_tau=0.08, speed_tau=0.3,
-        comp_delay=0.0, dt=0.005, dt_ctrl=0.05, brake_fit=(0.89, 0.68)):
+        comp_delay=0.0, dt=0.005, dt_ctrl=0.05, brake_fit=(0.89, 0.68), speeds=None):
+    """speeds (n,): planned speed per line point from a speed file (e.g. the friction-ellipse profile of
+    formula_line.py) instead of PP's own rule. None = PP's rule (the car today)."""
     lim = Limits(v_max=v_max, a_lat=a_lat, a_accel=a_accel, a_brake=a_brake)
     prof, plan_lap = speed_profile(line['kappa'], line['seg'], lim)
+    if speeds is not None:
+        prof = np.minimum(np.asarray(speeds, float), v_max)
+        vv = 0.5 * (prof + np.roll(prof, -1))
+        plan_lap = float(np.sum(line['seg'] / np.maximum(vv, 1e-3)))
     n = len(line['x'])
     x, y, th = line['x'][0], line['y'][0], line['yaw'][0]
     v, delta, cmd_v, cmd_d = 0.0, 0.0, 0.0, 0.0
@@ -126,10 +132,15 @@ def main():
     ap.add_argument('--a-brake', type=float, default=1.0)
     ap.add_argument('--comp-delay', type=float, default=0.0, help='PP steer_delay_s (0 = off, car default)')
     ap.add_argument('--laps', type=int, default=3)
+    ap.add_argument('--speed-csv', default=None, help='planned_speed_mps per line point (the line\'s *_speed.csv)')
     a = ap.parse_args()
     from run_all import DEF_MAP
     gm = load_map(a.map or str(DEF_MAP))
-    r = run(load_line(a.csv), gm, a.v_max, a.a_lat, a.a_accel, a.a_brake, laps=a.laps, comp_delay=a.comp_delay)
+    sp = None
+    if a.speed_csv:
+        sp = np.genfromtxt(a.speed_csv, delimiter=',', names=True)['planned_speed_mps']
+    r = run(load_line(a.csv), gm, a.v_max, a.a_lat, a.a_accel, a.a_brake, laps=a.laps, comp_delay=a.comp_delay,
+            speeds=sp)
     print(json.dumps(r, indent=1))
 
 

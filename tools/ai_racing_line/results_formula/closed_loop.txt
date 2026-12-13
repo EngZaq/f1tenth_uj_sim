@@ -1,0 +1,32 @@
+== C_3mps_lat1p5: v_max 3.0, a_lat 1.5; PP a_accel 1.5, a_brake 1.5 (PP constant)
+  line                              comp  planned   flying  XTE max  clear stops
+  TUM, PP speeds                    0.00    9.976     10.1    0.307  0.385 -
+  GA (PP rule), PP speeds           0.00    9.579    9.767    0.328  0.542 -
+  race-car GA, PP speeds            0.00    9.643      9.8    0.226  0.519 -
+  race-car GA, race-car speeds      0.00   10.074    10.15    0.175  0.531 -
+  TUM, PP speeds                    0.25    9.976     9.95    0.058  0.546 -
+  GA (PP rule), PP speeds           0.25    9.579    9.367    0.067  0.544 -
+  race-car GA, PP speeds            0.25    9.643      9.4    0.074  0.509 -
+  race-car GA, race-car speeds      0.25   10.074    9.833    0.065  0.504 -
+
+== D_3mps_lat3: v_max 3.0, a_lat 3.0; PP a_accel 1.5, a_brake 1.5 (PP constant)
+  line                              comp  planned   flying  XTE max  clear stops
+  TUM, PP speeds                    0.00    8.058    8.967    0.843  0.031 STOP
+  GA (PP rule), PP speeds           0.00    8.018    8.667    0.750  0.098 STOP
+  race-car GA, PP speeds            0.00    8.079    8.767    0.714  0.054 STOP
+  race-car GA, race-car speeds      0.00    8.310    8.817    0.724  0.100 STOP
+  TUM, PP speeds                    0.25    8.058    8.167    0.119  0.578 -
+  GA (PP rule), PP speeds           0.25    8.018    8.083    0.101  0.567 -
+  race-car GA, PP speeds            0.25    8.079    8.167    0.094  0.579 -
+  race-car GA, race-car speeds      0.25    8.310      8.4    0.090  0.572 -
+
+== E_3mps_lat5: v_max 3.0, a_lat 5.0; PP a_accel 1.5, a_brake 1.5 (PP constant)
+  line                              comp  planned   flying  XTE max  clear stops
+  TUM, PP speeds                    0.00    7.461    8.867    0.931  0.000 STOP
+  GA (PP rule), PP speeds           0.00    7.340    8.417    1.015  0.055 STOP
+  race-car GA, PP speeds            0.00    7.383    8.317    0.869  0.000 STOP
+  race-car GA, race-car speeds      0.00    7.429    8.317    0.835  0.005 STOP
+  TUM, PP speeds                    0.25    7.461    7.717    0.253  0.571 -
+  GA (PP rule), PP speeds           0.25    7.340    7.667    0.261  0.673 -
+  race-car GA, PP speeds            0.25    7.383    7.567    0.175  0.636 -
+  race-car GA, race-car speeds      0.25    7.429    7.583    0.141  0.637 -

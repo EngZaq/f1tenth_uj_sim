@@ -25,6 +25,9 @@ class Limits:
     a_brake_slope: float = 0.0  # ... + a_brake_slope * v  (6 Dec fits: 5 A 0.43 + 0.73 v, 15 A 0.89 + 0.68 v)
     k_left: float = 1.1897      # 1/m max LEFT curvature (85 % of 0.349 rad lock, wheelbase 0.26; race_path)
     k_right: float = 1.0653     # 1/m max RIGHT curvature (85 % of 0.315 rad lock)
+    gg: bool = False            # True = friction ellipse ("g-g diagram"): grip used for cornering is not available
+                                # for braking / accelerating (race-car model, Heilmeier 2019 / Kapania 2016).
+                                # False = the car's PP rule (lateral and longitudinal limits independent).
 
     def brake(self, v):
         return self.a_brake + self.a_brake_slope * v
@@ -47,8 +50,59 @@ def geometry(P):
     return seg, kappa, yaw
 
 
+def _gg(ay, a_max_lat):
+    """Share of the longitudinal limit left when ay of the lateral grip is used (friction ellipse)."""
+    r = ay / a_max_lat
+    return math.sqrt(1.0 - r * r) if r < 1.0 else 0.0
+
+
+def speed_profile_gg(kappa, seg, lim):
+    """Like speed_profile, but on a friction ellipse: at speed v on curvature kappa the car uses
+    ay = v^2 |kappa| of its lateral grip, and only a_long * sqrt(1 - (ay / a_lat)^2) is left to brake or
+    accelerate. This is what makes a race car brake in a straight line before the corner, turn in, and only
+    open the throttle as the steering unwinds. Passes repeated until nothing changes (each pass is monotone)."""
+    n = len(kappa)
+    ak = np.abs(kappa)
+    vlat = np.minimum(lim.v_max, np.sqrt(lim.a_lat / np.maximum(ak, 1e-4)))
+    v = vlat.tolist()
+    k = ak.tolist()
+    sg = seg.tolist()
+    al = lim.a_lat
+    for _ in range(20):
+        changed = False
+        i0 = int(np.argmin(v))
+        for m in range(n):                # forward: acceleration with the grip that cornering leaves
+            i = (i0 + m) % n
+            j = (i + 1) % n
+            kk = max(k[i], k[j])          # tighter end of the step, at the faster (end) speed: 3 fixed-point steps
+            lim_v = v[i]
+            for _r in range(3):
+                lim_v = math.sqrt(v[i] * v[i] + 2.0 * lim.a_accel * _gg(lim_v * lim_v * kk, al) * sg[i])
+            if lim_v < v[j] - 1e-9:
+                v[j] = lim_v
+                changed = True
+        i0 = int(np.argmin(v))
+        for m in range(n):                # backward: braking with the grip that cornering leaves
+            j = (i0 - m) % n
+            i = (j - 1) % n
+            kk = max(k[i], k[j])
+            lim_v = v[j]
+            for _r in range(3):
+                lim_v = math.sqrt(v[j] * v[j] + 2.0 * lim.brake(v[j]) * _gg(lim_v * lim_v * kk, al) * sg[i])
+            if lim_v < v[i] - 1e-9:
+                v[i] = lim_v
+                changed = True
+        if not changed:
+            break
+    v = np.asarray(v)
+    vv = 0.5 * (v + np.roll(v, -1))
+    return v, float(np.sum(seg / np.maximum(vv, 1e-3)))
+
+
 def speed_profile(kappa, seg, lim):
     """Exact closed-loop forward / backward passes. Returns (v (n,), lap_time_s)."""
+    if lim.gg:
+        return speed_profile_gg(kappa, seg, lim)
     n = len(kappa)
     vlat = np.minimum(lim.v_max, np.sqrt(lim.a_lat / np.maximum(np.abs(kappa), 1e-4)))
     v = vlat.tolist()
@@ -78,6 +132,15 @@ def speed_profile(kappa, seg, lim):
     v = np.asarray(v)
     vv = 0.5 * (v + np.roll(v, -1))
     return v, float(np.sum(seg / np.maximum(vv, 1e-3)))
+
+
+def grip_use(v, kappa, seg, lim):
+    """Per step i -> i+1: (ax / a_long)^2 + (ay / a_lat)^2 with ay at the tighter end (friction-ellipse use)."""
+    vj = np.roll(v, -1)
+    ax = (vj ** 2 - v ** 2) / (2 * np.maximum(seg, 1e-9))
+    ay = np.maximum(v ** 2 * np.abs(kappa), vj ** 2 * np.abs(np.roll(kappa, -1)))
+    along = np.where(ax >= 0, lim.a_accel, lim.brake(np.maximum(v, vj)))
+    return (ax / along) ** 2 + (ay / lim.a_lat) ** 2
 
 
 def car_speed_profile(kappa, seg, v_max, a_lat, a_accel, a_brake):
@@ -157,7 +220,18 @@ def selftest():
     th = np.linspace(0, 2 * np.pi, 400, endpoint=False)
     seg, kappa, _ = geometry(np.column_stack([2 * np.cos(th), 2 * np.sin(th)]))
     assert abs(kappa.mean() - 0.5) < 1e-4
-    print('line.py selftest OK (speed profile == car PP rule on 15 cases; circle curvature)')
+    # friction ellipse: never faster than the independent rule, and grip use (ax/a_long)^2 + (ay/a_lat)^2 <= 1
+    th = np.linspace(0, 2 * np.pi, 400, endpoint=False)
+    r = 3 + 0.8 * np.sin(3 * th)
+    seg, kappa, _ = geometry(np.column_stack([1.5 * r * np.cos(th), r * np.sin(th)]))
+    for vm, al, aa, ab, sl in [(3.0, 1.5, 1.5, 0.89, 0.68), (3.0, 3.0, 1.5, 1.5, 0.0), (1.5, 1.5, 0.5, 1.0, 0.0)]:
+        lim = Limits(vm, al, aa, ab, sl)
+        v0, l0 = speed_profile(kappa, seg, lim)
+        lim.gg = True
+        v1, l1 = speed_profile(kappa, seg, lim)
+        assert l1 >= l0 - 1e-9 and np.all(v1 <= v0 + 1e-9)
+        assert grip_use(v1, kappa, seg, lim).max() <= 1.0 + 0.02, grip_use(v1, kappa, seg, lim).max()
+    print('line.py selftest OK (speed profile == car PP rule on 15 cases; circle curvature; friction ellipse)')
 
 
 if __name__ == '__main__':
