@@ -14,7 +14,7 @@ from pathlib import Path
 
 
 def verdict(s):
-    if s.get('status') in ('missing_line', 'no_summary'):
+    if s.get('status') in ('missing_line', 'no_summary', 'gym_failed'):
         return 'not run'
     if s.get('status') == 'stopped_by_user':
         return 'stopped'                     # Ctrl-C: not a result either way

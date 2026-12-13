@@ -38,8 +38,9 @@ PP_B = dict(v_max=1.5, a_lat=1.5, a_accel=0.5, a_brake=1.0)
 PP_C = dict(v_max=3.0, a_lat=1.5, a_accel=1.5, a_brake=1.5)
 
 
-def R(name, track, line, pp, delay, comp, predict):
-    return dict(name=name, track=track, line=line, pp=pp, delay=delay, comp=comp, predict=predict)
+def R(name, track, line, pp, delay, comp, predict, wheelbase=None):
+    return dict(name=name, track=track, line=line, pp=pp, delay=delay, comp=comp, predict=predict,
+                wheelbase=wheelbase)
 
 
 def runs_all():
@@ -62,6 +63,13 @@ def runs_all():
                'clean: the only line drivable at 3 m/s with the delay and no compensation'))
     r.append(R('G3-C-dga-comp', 'technical', f'{DGA}/dga_line_technical_C_delay26_comp25.csv', PP_C, 0.26, 0.25,
                'clean, faster than the TUM / GA lines in G2-C-*-comp'))
+    # 13 Dec, after the first suite: every *-comp run failed in the Gym (predicted clean). Hypothesis: PP projects
+    # the delay with the REAL car's wheelbase 0.26 m, the Gym car's is 0.33 m (offline model with that mismatch:
+    # XTE 0.18 -> 0.37 m, clearance 0.33 -> 0.18 m). Control runs: PP told the Gym's 0.33 m.
+    for k, f in (('ga', f'{TECH}/ga_line_C_3mps_lat1p5.csv'), ('tum', f'{TECH}/tum_mincurv_line_C_3mps_lat1p5.csv'),
+                 ('dga', f'{DGA}/dga_line_technical_C_delay26_comp25.csv')):
+        r.append(R(f'G4-C-{k}-comp-wb33', 'technical', f, PP_C, 0.26, 0.25,
+                   'clean, XTE ~0.18 m (wheelbase hypothesis)', wheelbase=0.33))
     # the real hall
     for k, f in (('ga', 'ga_line_B_cap_1p5.csv'), ('tum', 'tum_mincurv_line_B_cap_1p5.csv')):
         r.append(R(f'H-B-{k}-delay', 'hall', f'{HALL}/{f}', PP_B, 0.26, 0.0, 'clean, GA faster'))
@@ -111,7 +119,7 @@ def one_run(run, repo, car_repo, out, laps, dry):
         print(f'  SKIP: {line} not found')
         return
     pp = run['pp']
-    fast = pp['v_max'] > 1.5
+    fast = pp['v_max'] > 1.5 or run.get('wheelbase') is not None
     # planned lap from the line's own speed file is unknown here; timeout = generous per-lap budget
     lap_budget = 45.0 if pp['v_max'] <= 1.5 else 30.0
     timeout = 20.0 + lap_budget * (laps + 1)
@@ -126,8 +134,9 @@ def one_run(run, repo, car_repo, out, laps, dry):
               f'-p v_max_mps:={pp["v_max"]} -p a_lat_mps2:={pp["a_lat"]} -p a_accel_mps2:={pp["a_accel"]} '
               f'-p a_brake_mps2:={pp["a_brake"]} -p steer_delay_s:={run["comp"]}')
     if fast:
+        wb = f'--wheelbase {run["wheelbase"]} ' if run.get('wheelbase') is not None else ''
         ppc = (f'python3 tools/ai_racing_line/gym/pp_sim_fast.py --car-repo {q(str(car_repo))} --ceiling 3.5 '
-               f'{ppargs}')
+               f'{wb}{ppargs}')
     else:
         ppc = f'python3 {q(str(car_repo / "tools/real_car_tests/pure_pursuit_driver.py"))} {ppargs}'
     print(f'\n=== {run["name"]}: {run["track"]}, {Path(run["line"]).name}, v_max {pp["v_max"]}, delay '
@@ -138,7 +147,11 @@ def one_run(run, repo, car_repo, out, laps, dry):
         if not dry:
             time.sleep(12)                              # Gym + map server up (S9 used ~10 s)
             if not procs[0].alive():
-                raise RuntimeError('Gym died: see ' + str(d / 'gym.log'))
+                tail = (d / 'gym.log').read_text(errors='replace').splitlines()[-6:]
+                (d / 'summary.json').write_text(json.dumps(dict(status='gym_failed', run=run['name'],
+                                                                predict=run['predict'], gym_log_tail=tail), indent=1))
+                print('  Gym died (see gym.log), skipping this run:\n    ' + '\n    '.join(tail), flush=True)
+                return
         procs.append(Proc('shim', zsh(shim, repo), d / 'shim.log', dry))
         procs.append(Proc('relay', zsh(relay, repo), d / 'relay.log', dry))
         lg = Proc('logger', zsh(logger, repo), d / 'logger.log', dry)

@@ -56,6 +56,14 @@ def main():
     cl = src.with_name(src.stem + '_centerline.csv')
     if cl.exists():
         Path(str(stem) + '_centerline.csv').write_text(cl.read_text())
+    else:
+        # The Gym's track loader REQUIRES a centerline or raceline (13 Dec: the hall run died with
+        # "Please provide a centerline/raceline"). Use the line itself, TUM format, widths from its wall columns.
+        ln = np.genfromtxt(a.line, delimiter=',', names=True)
+        wr = ln['wall_right_m'] if 'wall_right_m' in ln.dtype.names else np.full(len(ln), 0.5)
+        wl = ln['wall_left_m'] if 'wall_left_m' in ln.dtype.names else np.full(len(ln), 0.5)
+        rows = '\n'.join('%.6f,%.6f,%.4f,%.4f' % r for r in zip(ln['x'], ln['y'], wr, wl))
+        Path(str(stem) + '_centerline.csv').write_text('x_m,y_m,w_tr_right_m,w_tr_left_m\n' + rows + '\n')
     line = np.genfromtxt(a.line, delimiter=',', names=True)
     sx, sy, sth = float(line['x'][0]), float(line['y'][0]), float(line['yaw'][0])
     cfg = yaml.safe_load(Path(a.base_cfg).read_text())
