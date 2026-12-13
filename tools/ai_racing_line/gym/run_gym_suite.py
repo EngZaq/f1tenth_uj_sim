@@ -75,6 +75,10 @@ def runs_all():
         r.append(R(f'H-B-{k}-delay', 'hall', f'{HALL}/{f}', PP_B, 0.26, 0.0, 'clean, GA faster'))
     r.append(R('H-C-dga-delay', 'hall', f'{DGA}/dga_line_hall_C_delay26_comp00.csv', PP_C, 0.26, 0.0,
                'clean (delay-aware line, 3 m/s)'))
+    # 13 Dec evening, after suite 2: the hall comparison at 3 m/s was missing (only the DGA line ran there)
+    for k, f in (('ga', f'{HALL}/ga_line_C_3mps_lat1p5.csv'), ('tum', f'{HALL}/tum_mincurv_line_C_3mps_lat1p5.csv')):
+        r.append(R(f'H-C-{k}-delay', 'hall', f, PP_C, 0.26, 0.0,
+                   'clean but XTE > 0.30 m (offline: GA 0.39, TUM 0.33); slower or less margin than DGA'))
     return r
 
 
@@ -162,18 +166,24 @@ def one_run(run, repo, car_repo, out, laps, dry):
         if dry:
             return
         t0 = time.time()
+        early = None
         while lg.alive():
             time.sleep(1.0)
             for p in procs:
                 if p.name in ('gym', 'pp') and not p.alive():
-                    print(f'  {p.name} exited early (see {p.log}); stopping this run')
+                    early = f'{p.name} exited early (exit code {p.p.returncode}); see {p.log.name}'
+                    print('  ' + early + '; stopping this run')
                     lg.stop()
                     break
             if time.time() - t0 > timeout + 30:
+                early = 'suite timeout'
                 lg.stop()
         s = json.loads((d / 'summary.json').read_text()) if (d / 'summary.json').exists() else dict(status='no_summary')
         s.update(run=run['name'], predict=run['predict'], delay_s=run['delay'], pp_steer_delay_s=run['comp'],
                  pp=pp, track=run['track'])
+        if early and s.get('status') == 'stopped_by_user':
+            s['status'] = 'aborted'
+            s['abort_reason'] = early
         (d / 'summary.json').write_text(json.dumps(s, indent=1))
         print(f'  -> {s.get("status")}: laps {s.get("laps")}, flying {s.get("flying_lap_mean_s")} s, '
               f'XTE max {s.get("xte_max_m")} m, front clearance {s.get("clearance_front_min_m")} m, '

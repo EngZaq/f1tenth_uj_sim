@@ -18,6 +18,8 @@ def verdict(s):
         return 'not run'
     if s.get('status') == 'stopped_by_user':
         return 'stopped'                     # Ctrl-C: not a result either way
+    if s.get('status') == 'aborted':
+        return 'aborted'                     # Gym / PP process ended early: a tooling problem, not a driving result
     if s.get('status') != 'finished' or (s.get('collisions') or 0) > 0:
         return 'FAIL'
     if (s.get('xte_max_m') or 9) > 0.30 or (s.get('clearance_front_min_m') or 0) < 0.25 \
@@ -28,7 +30,7 @@ def verdict(s):
 
 def matches(v, pred):
     p = pred.lower()
-    if v in ('not run', 'stopped'):
+    if v in ('not run', 'stopped', 'aborted'):
         return '-'
     if p.startswith('fail'):
         return 'yes' if v == 'FAIL' else 'NO'
@@ -95,7 +97,7 @@ def _plot(rows, png):
     import matplotlib.pyplot as plt
     fig, axs = plt.subplots(1, 2, figsize=(14, 0.45 * len(rows) + 2))
     names = [s['run'] for s in rows]
-    col = {'clean': 'tab:green', 'marginal': 'tab:orange', 'FAIL': 'tab:red', 'not run': '0.7', 'stopped': '0.7'}
+    col = {'clean': 'tab:green', 'marginal': 'tab:orange', 'FAIL': 'tab:red', 'not run': '0.7', 'stopped': '0.7', 'aborted': '0.7'}
     c = [col[s['verdict']] for s in rows]
     lap = [s.get('flying_lap_mean_s') or 0 for s in rows]
     xte = [s.get('xte_max_m') or 0 for s in rows]
