@@ -148,7 +148,12 @@ def test_compare():
         rows = {r['run']: r for r in json.loads((Path(d) / 'results.json').read_text())}
         for n, _, _, v, h in mk:
             assert rows[n]['verdict'] == v and rows[n]['prediction_held'] == h, (n, rows[n])
-        assert (Path(d) / 'RESULTS.md').exists() and (Path(d) / 'results.png').exists()
+        assert (Path(d) / 'RESULTS.md').exists()
+        try:
+            import matplotlib  # noqa: F401  (the figure is optional: compare_runs skips it without matplotlib)
+            assert (Path(d) / 'results.png').exists()
+        except ImportError:
+            print('   (matplotlib not installed: results.png skipped, as designed)')
         print('OK compare_runs: verdicts and prediction checks')
 
 
