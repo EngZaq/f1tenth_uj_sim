@@ -166,7 +166,8 @@ def test_suite_cli():
         r = subprocess.run([sys.executable, str(AI / 'gym/run_gym_suite.py'), '--dry-run', '--out', d,
                             '--only', 'G2-C-ga-delay'], capture_output=True, text=True, check=True)
         assert 'delay_s:=0.260' in r.stdout and '-r /exploration/drive:=/pp/drive' in r.stdout \
-            and 'open_foxglove:=false' in r.stdout and 'pp_sim_fast.py' in r.stdout, r.stdout
+            and 'open_foxglove:=false' in r.stdout and 'pp_sim_fast.py' in r.stdout \
+            and 'ROS_LOCALHOST_ONLY=1' in r.stdout, r.stdout
         r = subprocess.run([sys.executable, str(AI / 'gym/run_gym_suite.py'), '--dry-run', '--out', d,
                             '--only', 'F-C-formula-speeds-delay'], capture_output=True, text=True, check=True)
         assert '--speed-csv' in r.stdout and 'ga_formula_line_C_3mps_lat1p5_speed.csv' in r.stdout \

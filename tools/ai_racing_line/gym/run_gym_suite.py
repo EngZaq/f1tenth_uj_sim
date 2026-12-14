@@ -120,10 +120,16 @@ FORMULA_PREDICTIONS = {
     'F-D-formula-line-comp-wb33': 'clean, XTE ~0.09 m, offline 8.17 s',
 }
 
+LOCAL_DDS = True     # --network to turn off
+
 
 def zsh(cmd, repo):
-    """A command in a zsh with the team's ROS environment (scripts/sim_env.zsh), as one process group."""
-    return ['zsh', '-c', f'cd {shlex.quote(str(repo))} && source scripts/sim_env.zsh >/dev/null && exec {cmd}']
+    """A command in a zsh with the team's ROS environment (scripts/sim_env.zsh), as one process group.
+    ROS_LOCALHOST_ONLY=1: the suite's DDS traffic stays on the loopback interface. 13 Dec G4-C-ga-comp-wb33 died
+    after 2 clean laps with CycloneDDS 'ddsi_udp_conn_write to udp/192.168.1.41 ... failed' (the Wi-Fi address):
+    the network changed under a run that never needed it."""
+    loc = 'export ROS_LOCALHOST_ONLY=1 && ' if LOCAL_DDS else ''
+    return ['zsh', '-c', f'cd {shlex.quote(str(repo))} && source scripts/sim_env.zsh >/dev/null && {loc}exec {cmd}']
 
 
 class Proc:
@@ -248,7 +254,12 @@ def main():
     ap.add_argument('--only', default='', help='comma list of run names; a trailing * matches a prefix')
     ap.add_argument('--list', action='store_true')
     ap.add_argument('--dry-run', action='store_true')
+    ap.add_argument('--network', action='store_true',
+                    help='let DDS use the network (default: localhost only, immune to Wi-Fi changes; watch with '
+                         'ROS_LOCALHOST_ONLY=1 in your own terminal)')
     a = ap.parse_args()
+    global LOCAL_DDS
+    LOCAL_DDS = not a.network
     repo = Path(a.repo).expanduser().resolve()
     car = Path(a.car_repo).expanduser()
     runs = runs_all()
