@@ -39,9 +39,9 @@ PP_B = dict(v_max=1.5, a_lat=1.5, a_accel=0.5, a_brake=1.0)
 PP_C = dict(v_max=3.0, a_lat=1.5, a_accel=1.5, a_brake=1.5)
 
 
-def R(name, track, line, pp, delay, comp, predict, wheelbase=None, speed_csv=None):
+def R(name, track, line, pp, delay, comp, predict, wheelbase=None, speed_csv=None, ctrl='pp'):
     return dict(name=name, track=track, line=line, pp=pp, delay=delay, comp=comp, predict=predict,
-                wheelbase=wheelbase, speed_csv=speed_csv)
+                wheelbase=wheelbase, speed_csv=speed_csv, ctrl=ctrl)
 
 
 def runs_all():
@@ -81,7 +81,31 @@ def runs_all():
         r.append(R(f'H-C-{k}-delay', 'hall', f, PP_C, 0.26, 0.0,
                    'clean but XTE > 0.30 m (offline: GA 0.39, TUM 0.33); slower or less margin than DGA'))
     r += runs_formula()
+    r += runs_mpc()
     return r
+
+
+def runs_mpc():
+    """14 Dec evening: the delay-aware MPC (mpc.py node) instead of PP, same Gym, same 0.26 s delay relay, same shim.
+    Predictions from mpc.py's Gym-faithful model (exact f1tenth_gym 'st' car, + 0.04 s loop latency) before any run.
+    M-C: like-for-like with F-C-formula-line-comp-wb33 (PP's best 3 m/s hall lap, 10.083 s, XTE 0.373 m).
+    M-F: max-speed race-car line (formula_line.py F_max_gym: line 0.30 m from walls, friction ellipse a_lat 6,
+    accel / brake 5 m/s^2, top 6.6 m/s). M-F-pp: PP on that line (its best settings) = the baseline.
+    M-G: stretch (a_lat 8, top 7.5 m/s): offline DNF, run to see how far the Gym is from it."""
+    MPC_C = dict(PP_C)
+    FAST = dict(v_max=8.0, a_lat=6.0, a_accel=5.0, a_brake=5.0)
+    f = f'{FORM}/ga_formula_line_F_max_gym.csv'
+    g = f'{FORM}/ga_formula_line_G_max_gym8.csv'
+    return [
+        R('M-C-mpc', 'hall', f'{FORM}/ga_formula_line_C_3mps_lat1p5.csv', MPC_C, 0.26, 0.0,
+          'clean, XTE ~0.07 m (PP 0.37), offline 9.90 s (PP Gym 10.08)', ctrl='mpc'),
+        R('M-F-mpc', 'hall', f, FAST, 0.26, 0.0, 'clean, top 6.6 m/s, XTE ~0.21 m, offline 5.53 s',
+          speed_csv=f.replace('.csv', '_speed.csv'), ctrl='mpc'),
+        R('M-F-pp-comp-wb33', 'hall', f, FAST, 0.26, 0.25, 'FAIL: PP stops (XTE > 0.4 m)', wheelbase=0.33,
+          speed_csv=f.replace('.csv', '_speed.csv')),
+        R('M-G-mpc', 'hall', g, dict(FAST, v_max=9.0), 0.26, 0.0, 'FAIL offline (XTE 0.66 m): stretch run',
+          speed_csv=g.replace('.csv', '_speed.csv'), ctrl='mpc'),
+    ]
 
 
 def runs_formula():
@@ -182,11 +206,18 @@ def one_run(run, repo, car_repo, out, laps, dry):
               f'-p base_frame:=ego_racecar/base_link -p speed_topic:=/ego_racecar/odom -p speed_profile:=true '
               f'-p v_max_mps:={pp["v_max"]} -p a_lat_mps2:={pp["a_lat"]} -p a_accel_mps2:={pp["a_accel"]} '
               f'-p a_brake_mps2:={pp["a_brake"]} -p steer_delay_s:={run["comp"]}')
-    if fast:
+    if run.get('ctrl') == 'mpc':
+        prof = (f'-p speed_csv:={q(str(repo / run["speed_csv"]))}' if run.get('speed_csv') else
+                f'-p v_max_mps:={pp["v_max"]} -p a_lat_mps2:={pp["a_lat"]} -p a_accel_mps2:={pp["a_accel"]} '
+                f'-p a_brake_mps2:={pp["a_brake"]}')
+        ppc = (f'python3 tools/ai_racing_line/mpc.py node --ros-args -r /exploration/drive:=/pp/drive '
+               f'-p path_csv:={q(str(line))} {prof} -p speed_cap_mps:={pp["v_max"]} -p delay_s:=0.25 '
+               f'-p map_frame:=car_map -p base_frame:=ego_racecar/base_link -p odom_topic:=/ego_racecar/odom')
+    elif fast:
         wb = f'--wheelbase {run["wheelbase"]} ' if run.get('wheelbase') is not None else ''
         if run.get('speed_csv'):
             wb += f'--speed-csv {q(str(repo / run["speed_csv"]))} '
-        ppc = (f'python3 tools/ai_racing_line/gym/pp_sim_fast.py --car-repo {q(str(car_repo))} --ceiling 3.5 '
+        ppc = (f'python3 tools/ai_racing_line/gym/pp_sim_fast.py --car-repo {q(str(car_repo))} --ceiling {max(3.5, pp["v_max"])} '
                f'{wb}{ppargs}')
     else:
         ppc = f'python3 {q(str(car_repo / "tools/real_car_tests/pure_pursuit_driver.py"))} {ppargs}'

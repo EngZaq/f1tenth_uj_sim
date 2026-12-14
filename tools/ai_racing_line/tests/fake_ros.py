@@ -95,7 +95,8 @@ class Node:
         return _Param(self._params[k])
 
     def get_clock(self):
-        return _ns(now=lambda: _ns(to_msg=lambda: _ns(sec=int(Clock.t), nanosec=0)))
+        return _ns(now=lambda: _ns(to_msg=lambda: _ns(sec=int(Clock.t), nanosec=int((Clock.t % 1) * 1e9)),
+                                   nanoseconds=int(Clock.t * 1e9)))
 
     def destroy_node(self):
         pass

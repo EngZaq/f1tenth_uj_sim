@@ -45,6 +45,10 @@ SCENARIOS = {
     'C_3mps_lat1p5': Limits(v_max=3.0, a_lat=1.5, a_accel=1.5, a_brake=0.89, a_brake_slope=0.68),
     'D_3mps_lat3': Limits(v_max=3.0, a_lat=3.0, a_accel=1.5, a_brake=0.89, a_brake_slope=0.68),
     'E_3mps_lat5': Limits(v_max=3.0, a_lat=5.0, a_accel=1.5, a_brake=0.89, a_brake_slope=0.68),
+    # max-speed line for the MPC in the Gym (14 Dec): Gym car wheelbase 0.33 m -> 85 % lock curvature 0.94 / 0.84
+    'F_max_gym': Limits(v_max=7.0, a_lat=6.0, a_accel=5.0, a_brake=5.0, k_left=0.938, k_right=0.840),
+    'G_max_gym8': Limits(v_max=8.0, a_lat=8.0, a_accel=6.0, a_brake=6.0, k_left=0.938, k_right=0.840),
+    'H_max_gym10': Limits(v_max=9.0, a_lat=10.0, a_accel=8.0, a_brake=8.0, k_left=0.938, k_right=0.840),
 }
 M = 24              # GA control points (~0.9 m apart)
 W_RIPPLE = 0.05     # s per unit of integral (dkappa/ds)^2 ds (12 Dec: 0 / 0.01 / 0.05 tried; 0.05 smoothest, < 0.2 % lap)

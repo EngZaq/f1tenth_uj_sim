@@ -35,8 +35,8 @@ def main():
         else:
             rest.append(argv[i])
             i += 1
-    if ceiling > 5.0:
-        raise SystemExit('ceiling %.1f m/s: refused (> 5 m/s)' % ceiling)
+    if ceiling > 9.0:
+        raise SystemExit('ceiling %.1f m/s: refused (> 9 m/s)' % ceiling)
     sys.path.insert(0, str(car / 'tools/real_car_tests'))
     import pure_pursuit_driver as pp
     print('SIMULATION ONLY: pure_pursuit_driver from %s, SPEED_CEILING %.2f -> %.2f m/s'

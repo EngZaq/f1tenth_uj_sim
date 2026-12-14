@@ -1,3 +1,19 @@
+# 14 Dec evening: the MPC runs (4 runs, ~15 min)
+```bash
+cd ~/f1tenth_sim && git pull ~/Downloads/ai-ga-racing-line-v15.bundle ai/ga-racing-line && git push
+source scripts/sim_env.zsh
+python3 tools/ai_racing_line/tests/test_gym_tools.py      # ends with ALL GYM TOOL TESTS PASSED (now incl. the MPC node)
+python3 tools/ai_racing_line/gym/run_gym_suite.py --car-repo ~/f1tenth_uj_car --only 'M-*'
+```
+| Run | What | Prediction (offline, exact Gym car model) |
+|---|---|---|
+| M-C-mpc | MPC on the 3 m/s formula line (like-for-like with PP's best, F-C-formula-line-comp-wb33 10.08 s / XTE 0.37) | clean, 9.90 s, XTE 0.07 m |
+| M-F-mpc | MPC on the max-speed line (0.30 m from walls, top 6.6 m/s) | clean, 5.53 s, XTE 0.21 m |
+| M-F-pp-comp-wb33 | PP (best settings) on that same line | stops, XTE > 0.4 m |
+| M-G-mpc | stretch: top 7.5 m/s | DNF (XTE 0.66 m) |
+
+Send `RESULTS.md`. To watch: https://app.foxglove.dev -> ws://localhost:8765 in one tab.
+
 Report: AI project, Gym session · Written 13 Dec 2026 (night before the run)
 
 # Running the full GA Gym suite (one command, ~45 min)

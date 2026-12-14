@@ -10,6 +10,8 @@
 4. delay_relay: every command comes out delay_s later, unchanged and in order.
 5. compare_runs: verdicts / prediction check on made-up summaries.
 6. run_gym_suite: --list and --dry-run produce the 15 runs and their commands.
+7. mpc.py node: drives the Gym car model (mpc.GymCar, 0.25 s delay in between) around the hall line through the
+   node's real ROS callbacks; waits while not AUTO_ACTIVE; stops publishing when the car is moved 1 m off the line.
 """
 import importlib
 import json
@@ -161,7 +163,7 @@ def test_compare():
 def test_suite_cli():
     r = subprocess.run([sys.executable, str(AI / 'gym/run_gym_suite.py'), '--list'], capture_output=True, text=True,
                        check=True)
-    assert len(r.stdout.strip().splitlines()) == 28, r.stdout
+    assert len(r.stdout.strip().splitlines()) == 32, r.stdout
     with tempfile.TemporaryDirectory() as d:
         r = subprocess.run([sys.executable, str(AI / 'gym/run_gym_suite.py'), '--dry-run', '--out', d,
                             '--only', 'G2-C-ga-delay'], capture_output=True, text=True, check=True)
@@ -172,8 +174,98 @@ def test_suite_cli():
                             '--only', 'F-C-formula-speeds-delay'], capture_output=True, text=True, check=True)
         assert '--speed-csv' in r.stdout and 'ga_formula_line_C_3mps_lat1p5_speed.csv' in r.stdout \
             and 'pp_sim_fast.py' in r.stdout, r.stdout
-    print('OK run_gym_suite: 28 runs listed, dry-run commands complete (incl. race-car speed file)')
+        r = subprocess.run([sys.executable, str(AI / 'gym/run_gym_suite.py'), '--dry-run', '--out', d,
+                            '--only', 'M-F-mpc'], capture_output=True, text=True, check=True)
+        assert 'mpc.py node' in r.stdout and 'ga_formula_line_F_max_gym_speed.csv' in r.stdout \
+            and '-r /exploration/drive:=/pp/drive' in r.stdout and 'max_speed:=8.00' in r.stdout, r.stdout
+    print('OK run_gym_suite: 32 runs listed, dry-run commands complete (race-car speed file, MPC node)')
 
+
+
+def test_mpc_node():
+    """The MPC node's ROS side (status gate, TF pose, odom twist, stop rule) around the offline Gym car."""
+    fake_ros.World.reset()
+    fake_ros.install()
+    import mpc
+    line = AI / 'results_formula/tum_line_E_3mps_lat5.csv'
+    ln = mpc.Line(line)
+    car = mpc.GymCar(ln.x[0], ln.y[0], ln.yaw[0])
+    ns = fake_ros._ns
+    class AK:
+        def __init__(self):
+            self.header, self.drive = ns(stamp=None, frame_id=''), ns(speed=0.0, steering_angle=0.0)
+    sys.modules['ackermann_msgs.msg'].AckermannDriveStamped = AK
+    tf2 = type(sys)('tf2_ros')
+
+    class TransformException(Exception):
+        pass
+
+    class Buffer:
+        def lookup_transform(self, a, b, t):
+            x, y, th = car.pose
+            st = ns(sec=int(fake_ros.Clock.t), nanosec=int((fake_ros.Clock.t % 1) * 1e9))
+            return ns(header=ns(stamp=st), transform=ns(translation=ns(x=x, y=y, z=0.0),
+                                                        rotation=ns(x=0.0, y=0.0, z=math.sin(th / 2), w=math.cos(th / 2))))
+    tf2.Buffer, tf2.TransformListener, tf2.TransformException = Buffer, lambda *a: None, TransformException
+    sys.modules['tf2_ros'] = tf2
+    rt = type(sys)('rclpy.time')
+    rt.Time = lambda *a, **k: None
+    sys.modules['rclpy.time'] = rt
+    pipe, laps, k_prev, st = [], [], 0, dict(cmd=(0.0, 0.0), auto_from=1001.0, moved=False, t_move=None)
+    fake_ros.World.subs.clear()
+
+    def on_cmd(m):
+        st['cmd'] = (m.drive.steering_angle, m.drive.speed)
+    import rclpy
+    orig = rclpy.spin_once
+
+    def spin(node, timeout_sec=None):
+        fake_ros.World.subs.setdefault('/exploration/drive', []).append(on_cmd)
+        while rclpy.ok():
+            orig(node)
+    rclpy.spin = spin
+    t0 = fake_ros.Clock.t
+    published_before_auto = []
+
+    def hook(t):
+        nonlocal k_prev
+        if t >= st['auto_from']:
+            fake_ros.World.publish('/control/status', fake_ros._Msg(data='{"mode": "AUTO_ACTIVE"}'))
+        elif fake_ros.World.published.get('/exploration/drive'):
+            published_before_auto.append(t)
+        pipe.append(st['cmd'])
+        steer, speed = pipe.pop(0) if len(pipe) > 25 else (0.0, 0.0)
+        car.step(steer, speed)
+        b = car.s[6]
+        fake_ros.World.publish('/ego_racecar/odom', ns(twist=ns(twist=ns(
+            linear=ns(x=car.v * math.cos(b), y=car.v * math.sin(b), z=0.0), angular=ns(x=0.0, y=0.0, z=car.s[5])))))
+        k = ln.nearest(*car.pose[:2])
+        if k < k_prev and k_prev - k > ln.n / 2:
+            laps.append(t)
+        k_prev = k
+        if len(laps) >= 3 and not st['moved']:          # 2 full laps after the start: move the car 1 m sideways
+            st['moved'], st['t_move'] = True, t
+            car.s[0] += -math.sin(car.s[4]) * 1.0
+            car.s[1] += math.cos(car.s[4]) * 1.0
+        if t - t0 > 60 or (st['t_move'] and t - st['t_move'] > 1.0):
+            fake_ros.shutdown()
+    fake_ros.World.hook = hook
+    sys.argv = ['mpc.py', 'node']
+    fake_ros.Node.declare_parameter = (lambda orig: (lambda self, k, v: orig(self, k, dict(
+        path_csv=str(line), v_max_mps=4.0, a_lat_mps2=4.0, a_accel_mps2=4.0, a_brake_mps2=4.0, delay_s=0.25).get(k, v)
+    )))(fake_ros.Node.declare_parameter)
+    mpc.node([])
+    out = fake_ros.World.published.get('/exploration/drive', [])
+    status = [m.data for _, m in fake_ros.World.published.get('/mpc/status', [])]
+    xte = [abs(m.data) for t, m in fake_ros.World.published.get('/mpc/xte', []) if not st['t_move'] or t < st['t_move']]
+    after = [t for t, _ in out if t > st['t_move'] + 0.1]
+    assert not published_before_auto and status[0] == 'WAIT_AUTO', status[:3]
+    assert len(laps) >= 3, laps
+    assert max(xte) < 0.35, max(xte)
+    assert 'XTE_TOO_LARGE' in status and not after, (status[-3:], len(after))
+    lap = laps[2] - laps[1]
+    print(f'OK mpc node: lap {lap:.2f} s at up to {max(m.drive.speed for _, m in out):.1f} m/s, XTE max {max(xte):.3f} m, '
+          f'waited for AUTO_ACTIVE, stopped publishing 1 m off the line')
 
 if __name__ == '__main__':
     fake_ros.install()
@@ -183,4 +275,5 @@ if __name__ == '__main__':
     test_relay()
     test_compare()
     test_suite_cli()
+    test_mpc_node()
     print('ALL GYM TOOL TESTS PASSED')

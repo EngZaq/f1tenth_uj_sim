@@ -36,9 +36,9 @@ CORNER_KAPPA = 0.35   # a corner: smoothed driven-lap curvature above this (R < 
 _T = _TT = None
 
 
-def _init(map_yaml, path_csv, tum_xy, controls, max_dev):
+def _init(map_yaml, path_csv, tum_xy, controls, max_dev, clear_m=0.45):
     global _T, _TT
-    _T = build_track(map_yaml, path_csv, max_dev=max_dev)
+    _T = build_track(map_yaml, path_csv, max_dev=max_dev, clear_m=clear_m)
     _TT = track_from_xy(_T.gm, tum_xy[:, 0], tum_xy[:, 1], _T.ds, _T.clear_m, _T.max_dev, anchor=_T.ref)
     _T.controls = controls
 
@@ -185,6 +185,7 @@ def main():
     ap.add_argument('--controls', type=int, default=24)
     ap.add_argument('--workers', type=int, default=4)
     ap.add_argument('--max-dev', type=float, default=0.6, help='hall 0.6 (team rule); closed sim track: 1.0')
+    ap.add_argument('--clear', type=float, default=0.45, help='min line-to-wall distance [m] (car half-width 0.155)')
     ap.add_argument('--no-baseline', action='store_true', help='skip the GA runs with the PP speed rule')
     a = ap.parse_args()
     out = Path(a.out)
@@ -196,9 +197,9 @@ def main():
     models = (True,) if a.no_baseline else (False, True)       # PP speed rule (v2 GA, same budget) and race-car
     jobs = [(n, gg, v, s + 1, a.gens, a.pop) for n in names for gg in models for v in ('seeded', 'random')
             for s in range(a.seeds)]
-    with Pool(a.workers, initializer=_init, initargs=(a.map, a.path, tum_P, a.controls, a.max_dev)) as pool:
+    with Pool(a.workers, initializer=_init, initargs=(a.map, a.path, tum_P, a.controls, a.max_dev, a.clear)) as pool:
         rows = pool.map(_job, jobs, chunksize=1)
-    track = build_track(a.map, a.path, max_dev=a.max_dev)
+    track = build_track(a.map, a.path, max_dev=a.max_dev, clear_m=a.clear)
     summary = dict(model='friction ellipse (line.speed_profile_gg)', gens=a.gens, pop=a.pop, seeds=a.seeds,
                    runtime_s=None, scenarios={})
     for n in names:
