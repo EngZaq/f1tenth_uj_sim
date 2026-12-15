@@ -34,3 +34,4 @@ ftg:
     wall_push_gain: 0.35
     wall_push_min_deg: 10.0
     wall_push_max_deg: 100.0
+    aim_deep_frac: 0.0          # 15 Dec: 0 = off; 0.7 = deep part of the gap (wide lanes)
