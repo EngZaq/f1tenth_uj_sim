@@ -31,6 +31,7 @@ Results in this model (hall map, Gym car, 0.26 s delay + 0.04 s loop latency; 14
   G_max_gym8, top 7.5 m/s:        MPC DNF (XTE 0.66 m): the delay is the limit there
 
   python3 mpc.py validate                      # GymCar + PP copy vs the measured Gym runs
+  python3 mpc.py defects                       # the real car's defects (15 Dec tests) with / without compensation
   python3 mpc.py node --ros-args -p path_csv:=... [-p speed_csv:=...]    # ROS 2 node (see node())
 """
 import argparse
@@ -218,7 +219,8 @@ class MPC:
 
     def __init__(self, line, delay=0.25, dt=0.05, N=24, p=GYM, tau=0.04, q_e=5.0, q_h=5.0, q_r=0.0,
                  r_du=10.0, r_u=0.5, q_eN=100.0, steer_left=SHIM['left'], steer_right=SHIM['right'],
-                 xte_stop=0.6, herr_stop=60.0, rate_max=3.2, ay_max=10.0):
+                 xte_stop=0.6, herr_stop=60.0, rate_max=3.2, ay_max=10.0, bias_tau=2.0, bias_max=0.08,
+                 max_age=0.6):
         from scipy.linalg import expm
         self._expm = expm
         self.ln = line
@@ -238,6 +240,13 @@ class MPC:
         self.ay_max = ay_max
         self.sent = [0.0] * self.D
         self.d_est = 0.0
+        # real-car defects handled in software (15 Dec car tests):
+        #  - steering offset (car drifts 17-21 cm on straights): estimated online from the yaw rate (offset-free MPC)
+        #  - pose that arrives late or in bursts (EKF input dropping to 4 Hz): predicted forward with the model
+        self.bias, self.bias_tau, self.bias_max = 0.0, bias_tau, bias_max
+        self.max_m = int(round(max_age / dt))
+        self.hist = [0.0] * (self.D + self.max_m)          # every command sent, oldest first
+        self.d_hist = [0.0] * (self.max_m + 1)             # servo-angle estimate at each call
         self.k = None
         self.u_prev = np.zeros(N)
         self._cache = {}
@@ -272,29 +281,41 @@ class MPC:
         self._cache[key] = out
         return out
 
-    def __call__(self, x, y, th, v, vy=None, r=None):
+    def __call__(self, x, y, th, v, vy=None, r=None, age=0.0):
+        """age: how old the pose / speed measurement is [s] (0 = taken now). Up to max_age it is predicted forward."""
         ln, dt, N, D = self.ln, self.dt, self.N, self.D
+        m = min(self.max_m, max(0, int(round(age / dt))))
         self.k = ln.nearest(x, y, self.k)
         e, h = ln.errors(self.k, x, y, th)
         if abs(e) > self.xs or abs(math.degrees(h)) > self.hs:
             return None, e, h
+        d_meas = self.d_hist[-1 - m]                    # servo angle when the measurement was taken
         if r is None:                           # no yaw-rate measurement: steady-state guess from the steering
-            r = v * math.tan(self.d_est) / self.Lwb
+            r = v * math.tan(d_meas + self.bias) / self.Lwb
+        elif m == 0 and v > 1.0 and abs(r) < 6.0:
+            # steering offset: the wheel angle the measured yaw rate needs, minus the angle we believe we set
+            need = math.atan(self.Lwb * r / v) + self.Kv * v * r
+            a = 1 - math.exp(-dt / self.bias_tau)
+            self.bias = max(-self.bias_max, min(self.bias_max, self.bias + a * (need - d_meas - self.bias)))
         if vy is None:
             vy = 0.0
-        # speed and curvature the car will see along the delay + horizon
-        vs, ks = np.empty(N + D), np.empty(N + D)
+        b = self.bias
+        # speed and curvature the car will see from the measurement, through the delay and the horizon
+        P = D + m
+        vs, ks = np.empty(N + P), np.empty(N + P)
         idx, vcur = self.k, max(v, 0.3)
-        for i in range(N + D):
+        for i in range(N + P):
             vp = max(0.3, 0.5 * (vcur + float(ln.v[idx])))
             vs[i], ks[i] = vp, ln.kappa[idx]
             idx = self._index_ahead(idx, vp * dt)
             vcur = vp
-        # roll the commands already in the pipe forward (they are fixed)
-        z = np.array([e, h, vy, r, self.d_est])
-        for i in range(D):
+        # roll forward the commands already sent (fixed): the ones in the delay pipe + those since the measurement
+        z = np.array([e, h, vy, r, d_meas])
+        past = self.hist[len(self.hist) - P:] if P else []
+        for i in range(P):
             Ad, Bd, Ed = self._disc(vs[i])
-            z = Ad @ z + Bd * self.sent[i] + Ed * ks[i]
+            z = Ad @ z + Bd * (past[i] + b) + Ed * ks[i]
+        vs, ks = vs[m:], ks[m:]
         # condensed prediction over the N free inputs
         n = 5
         Sx = np.zeros((N * n, n))
@@ -312,11 +333,12 @@ class MPC:
                 Su[i * n:(i + 1) * n, :i] = Ad @ Su[(i - 1) * n:i * n, :i]
             Su[i * n:(i + 1) * n, i] = Bd
         q_e, q_h, q_r, r_du, r_u, q_eN = self.q
+        Sc = Sc + Su @ np.full(N, b)                    # the offset acts on every future command
         Qd = np.tile([q_e, q_h, 0.0, q_r, 0.0], N)
         Qd[-5], Qd[-4] = q_eN, 5 * q_h
         # steady-state steering for the path (Ackermann + understeer) as the input reference
         vh, kh = vs[D:], ks[D:]
-        ff = np.clip(np.arctan(self.Lwb * kh) + self.Kv * vh * vh * kh, self.lo, self.hi)
+        ff = np.clip(np.arctan(self.Lwb * kh) + self.Kv * vh * vh * kh - b, self.lo, self.hi)
         Dm = np.eye(N) - np.eye(N, k=-1)
         u_last = self.sent[-1] if D > 0 else self.d_est
         d0 = np.zeros(N)
@@ -336,7 +358,9 @@ class MPC:
             self.sent.append(u0)
         else:
             arriving = u0
+        self.hist = self.hist[1:] + [u0]
         self.d_est += (1 - math.exp(-dt / self.tau)) * (arriving - self.d_est)
+        self.d_hist = self.d_hist[1:] + [self.d_est]
         j = self._index_ahead(self.k, max(v, 0.3) * self.lead)
         return (u0, float(ln.v[j])), e, h
 
@@ -433,6 +457,78 @@ def run(line, ctrl, gm, laps=3, delay=0.26, dt_ctrl=0.05, max_speed=20.0, t_max=
                 collisions=coll, stopped=stopped, v_max=None)
 
 
+# ---------------------------------------------------------------- real-car defects (15 Dec car tests) -------------
+def run_defects(line, ctrl, gm, laps=4, delay=0.26, bias=0.0, backlash=0.0, pose_hz=None, drop=None, dt_ctrl=0.05,
+                max_speed=9):
+    """Closed loop with the real car's defects put into the Gym car: actuation delay, steering offset [rad] (drift on
+    straights), linkage play / backlash [rad], pose at pose_hz, pose dropouts drop=(start, length, period) [s]
+    (EKF input dying). XTE is measured on the TRUE pose."""
+    car = GymCar(line.x[0], line.y[0], line.yaw[0]); nd=int(round(delay/car.dt)); q=[(0.0,0.0)]*nd
+    cmd=(0.0,0.0); last=0.0; t=0; kp=0; lap=[]; t0=None; xte=[]; clr=9; coll=0; stopped=False; inc=False; kl=None
+    meas=None; t_meas=-1; act=0.0; i=0; tmax=laps*line.L/0.5+20
+    while len(lap)<laps and t<tmax:
+        if pose_hz is None or t - t_meas >= 1.0/pose_hz - 1e-9:
+            if not (drop and drop[0] <= t % drop[2] < drop[0]+drop[1]):
+                meas=(car.pose, car.v, car.v*math.sin(car.s[6]), car.s[5], t); t_meas=t
+        if i%5==0:
+            (x,y,th),v,vy,r,tm = meas
+            if hasattr(ctrl,'age'): ctrl.age = t-tm
+            out,e,h = ctrl(x,y,th,v,vy=vy,r=r,age=t-tm) if getattr(ctrl,'name','')=='mpc' else ctrl(x,y,th,v)
+            xt,_ = line.errors(line.nearest(*car.pose[:2]), *car.pose); xte.append(xt)
+            if out is None: stopped=True
+            else: cmd=(out[1],out[0]); last=t
+            kl=line.nearest(car.pose[0],car.pose[1],kl)
+            if kl<kp and kp-kl>line.n/2:
+                if t0 is not None: lap.append(t-t0)
+                t0=t
+            if t0 is None and car.v>0.05: t0=t
+            kp=kl
+        fresh=(t-last)<0.2 and not stopped
+        sp,st = cmd if fresh else (0.0,0.0)
+        sp=max(0,min(max_speed,sp)); st=max(-SHIM['right'],min(SHIM['left'],st))
+        q.append((sp,st)); spd,std=q.pop(0)
+        # backlash: wheel angle follows the servo only after the play is taken up
+        if std > act + backlash: act = std - backlash
+        elif std < act - backlash: act = std + backlash
+        car.step(act + bias, spd); t+=car.dt; i+=1
+        if i%5==0:
+            c=float(gm.clear(car.corners()[:,0],car.corners()[:,1]).min()); clr=min(clr,c); hit=c<gm.res*0.6
+            if hit and not inc: coll+=1
+            inc=hit
+        if stopped and car.v<0.05: break
+    xa=np.abs(np.array(xte)); fly=lap[1:]
+    return dict(ok=len(lap)>=laps and not stopped and coll==0, laps=len(lap), fly=round(float(np.mean(fly)),2) if fly else None,
+                xmax=round(float(xa.max()),3), xmean=round(float(np.mean(xa[len(xa)//3:])),3), clr=round(clr,3), coll=coll)
+
+
+DEFECT_CASES = [('nominal, delay 0.26 s', {}), ('delay 0.23 s', dict(delay=0.23)), ('delay 0.36 s', dict(delay=0.36)),
+                ('steering offset +0.03 rad', dict(bias=0.03)), ('linkage play 0.02 rad', dict(backlash=0.02)),
+                ('pose at 4 Hz', dict(pose_hz=4)), ('pose lost 0.5 s every 5 s', dict(drop=(1.0, 0.5, 5.0))),
+                ('all: 0.36 s, offset, play, 10 Hz', dict(delay=0.36, bias=0.03, backlash=0.02, pose_hz=10))]
+
+
+def defects():
+    """The hall 3 m/s line with each car defect, MPC with and without its compensation (offset estimate, pose
+    prediction) switched off. Prints a table."""
+    gm = load_map(str(MAPS['hall']))
+
+    def line():
+        ln = Line(HERE / 'results_formula/ga_formula_line_C_3mps_lat1p5.csv')
+        ln.profile_pp(3.0, 3.0, 2.0, 2.0)
+        return ln
+
+    print('%-34s %-30s %-30s' % ('defect', 'MPC, compensation off', 'MPC, compensation on'))
+    for name, kw in DEFECT_CASES:
+        cols = []
+        for comp in (False, True):
+            ln = line()
+            c = MPC(ln, bias_max=0.08 if comp else 0.0, max_age=0.6 if comp else 0.0)
+            r = run_defects(ln, c, gm, **kw)
+            cols.append('%s lap %.2f s, XTE max %.2f / mean %.3f m' % ('ok ' if r['ok'] else 'DNF', r['fly'] or 0,
+                                                                   r['xmax'], r['xmean']))
+        print('%-34s %-30s | %s' % (name, cols[0], cols[1]), flush=True)
+
+
 # ---------------------------------------------------------------- validation against measured Gym runs --------------
 GYM_RUNS = [   # (name, track, line csv, speed csv or None, PP v_max/a_lat/accel/brake, PP wheelbase, comp, delay, measured)
     ('G2-B-ga-nodelay', 'technical', 'results_gym_technical/ga_line_B_cap_1p5.csv', None, (1.5, 1.5, 0.5, 1.0), 0.26, 0, 0,
@@ -507,7 +603,7 @@ def node(argv):
     defaults = dict(path_csv='', speed_csv='', v_max_mps=6.0, a_lat_mps2=6.0, a_accel_mps2=5.0, a_brake_mps2=5.0,
                     speed_cap_mps=8.0, delay_s=0.25, rate_hz=20.0, horizon_s=1.2, map_frame='car_map',
                     base_frame='ego_racecar/base_link', odom_topic='/ego_racecar/odom',
-                    max_xte_m=0.6, max_heading_err_deg=60.0, max_pose_age_s=0.2, odom_ttl_s=0.3,
+                    max_xte_m=0.6, max_heading_err_deg=60.0, max_pose_age_s=0.6, odom_ttl_s=0.6,
                     max_steer_left_rad=SHIM['left'], max_steer_right_rad=SHIM['right'], status_ttl_s=0.5)
 
     class MPCNode(Node):
@@ -529,7 +625,8 @@ def node(argv):
             dt = 1.0 / p['rate_hz']
             self.mpc = MPC(ln, delay=p['delay_s'], dt=dt, N=int(round(p['horizon_s'] / dt)),
                            steer_left=p['max_steer_left_rad'], steer_right=p['max_steer_right_rad'],
-                           xte_stop=p['max_xte_m'], herr_stop=p['max_heading_err_deg'])
+                           xte_stop=p['max_xte_m'], herr_stop=p['max_heading_err_deg'],
+                           max_age=p['max_pose_age_s'])
             self.tfb = Buffer()
             self.tfl = TransformListener(self.tfb, self)
             self.odom, self.odom_at, self.mux, self.mux_at = None, None, None, None
@@ -537,6 +634,7 @@ def node(argv):
             self.pub = self.create_publisher(AckermannDriveStamped, '/exploration/drive', 10)
             self.st_pub = self.create_publisher(String, '/mpc/status', 10)
             self.xte_pub = self.create_publisher(Float32, '/mpc/xte', 10)
+            self.bias_pub = self.create_publisher(Float32, '/mpc/steer_offset', 10)
             self.create_subscription(Odometry, p['odom_topic'], self.on_odom, 20)
             self.create_subscription(String, '/control/status', self.on_status, 10)
             self.create_timer(dt, self.tick)
@@ -563,6 +661,8 @@ def node(argv):
                 self.get_logger().warn('state: %s' % reason)
                 self.reason = reason
             self.st_pub.publish(String(data=reason))
+            if reason == 'DRIVING':
+                self.bias_pub.publish(Float32(data=float(self.mpc.bias)))
 
         def tick(self):
             p, mono = self.p, time.monotonic()
@@ -581,7 +681,7 @@ def node(argv):
             th = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y ** 2 + q.z ** 2))
             vx, vy, r = self.odom
             out, e, h = self.mpc(tf.transform.translation.x, tf.transform.translation.y, th, math.hypot(vx, vy),
-                                 vy=vy, r=r)
+                                 vy=vy, r=r, age=max(0.0, age))
             self.xte_pub.publish(Float32(data=float(e)))
             if out is None:
                 return self.status('XTE_TOO_LARGE' if abs(e) > p['max_xte_m'] else 'HEADING_ERROR_TOO_LARGE')
@@ -608,11 +708,13 @@ def main():
     if len(sys.argv) > 1 and sys.argv[1] == 'node':
         return node(sys.argv[2:])
     ap = argparse.ArgumentParser()
-    ap.add_argument('cmd', choices=['validate'])
+    ap.add_argument('cmd', choices=['validate', 'defects'])
     ap.add_argument('--laps', type=int, default=3)
     a = ap.parse_args()
     if a.cmd == 'validate':
         validate(a.laps)
+    elif a.cmd == 'defects':
+        defects()
 
 
 if __name__ == '__main__':
