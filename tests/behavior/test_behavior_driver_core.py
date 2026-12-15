@@ -64,9 +64,61 @@ class PoseOk(unittest.TestCase):
         self.assertEqual((lim.max_xy_std_m, lim.max_yaw_std_deg, lim.max_amcl_age_s, lim.max_pose_age_s),
                          (0.20, 10.0, 1.0, 0.2))
 
+    def test_bad_obstacle_action(self):
+        with self.assertRaises(ValueError):
+            BehaviorDriverParams(obstacle_action='swerve')
+        self.assertEqual(BehaviorDriverParams().obstacle_action, 'planner')
+
     def test_bad_blocked_action(self):
         with self.assertRaises(ValueError):
             BehaviorDriverParams(blocked_action='swerve')
+
+
+class BoxPlanner(FakePlanner):
+    """A box on the path from t0 to t1: the planner shifts for it (AVOID, offset 0.3, n_obs 1)."""
+
+    def __init__(self, t0, t1, blocked=False):
+        super().__init__()
+        self.t0, self.t1, self.blocked = t0, t1, blocked
+
+    def step(self, scan, pose_at_scan, pose, v, now, mux_mode='AUTO_ACTIVE', mux_fresh=True):
+        if self.t0 <= now < self.t1:
+            if self.blocked:
+                return dict(publish=True, speed=0.0, steer=0.0, latch=None, state='BLOCKED', reason='BLOCKED',
+                            d=0.0, n_obs=1)
+            return dict(publish=True, speed=0.3, steer=0.25, latch=None, state='AVOID', offset=0.3, d=0.0, n_obs=1)
+        return dict(publish=True, speed=0.5, steer=0.1, latch=None, state='FOLLOW', offset=0.0, d=0.0, n_obs=0)
+
+
+class ObstacleToFtg(unittest.TestCase):
+    """15 Dec obstacle_action='ftg': map lap with FTG, race on the path, FTG takes over for a box."""
+
+    def test_default_planner_goes_around(self):
+        o = dict(run(BehaviorDriver(BoxPlanner(1.0, 3.0), FakeFtg()), 2.0))
+        self.assertEqual((o[1.5]['state'], o[1.5]['used'], o[1.5]['steer']), ('AVOID', 'planner', 0.25))
+
+    def test_box_hands_to_ftg_at_once_and_back_after_clear(self):
+        bd = BehaviorDriver(BoxPlanner(1.0, 3.0), FakeFtg(), BehaviorDriverParams(obstacle_action='ftg'))
+        o = dict(run(bd, 5.0))
+        self.assertEqual((o[0.95]['state'], o[0.95]['used']), ('FOLLOW', 'planner'))
+        self.assertEqual((o[1.0]['state'], o[1.0]['used'], o[1.0]['steer'], o[1.0]['obstacle']),
+                         ('FALLBACK', 'ftg', -0.2, True))
+        self.assertEqual(o[3.9]['state'], 'FALLBACK')                     # clear for 0.9 s only
+        self.assertEqual((o[4.1]['state'], o[4.1]['used']), ('FOLLOW', 'planner'))
+
+    def test_blocked_by_box_hands_to_ftg_not_stop(self):
+        bd = BehaviorDriver(BoxPlanner(1.0, 3.0, blocked=True), FakeFtg(), BehaviorDriverParams(obstacle_action='ftg'))
+        o = dict(run(bd, 2.0))
+        self.assertEqual((o[1.0]['state'], o[1.0]['used'], o[1.0]['speed']), ('FALLBACK', 'ftg', 0.4))
+
+    def test_offset_without_boxes_is_not_an_obstacle(self):
+        """The planner can shift back to the line with no box (car off the line): that is not a box."""
+        class OffLine(FakePlanner):
+            def step(self, *a, **k):
+                return dict(publish=True, speed=0.5, steer=0.1, latch=None, state='AVOID', offset=0.2, d=0.3,
+                            n_obs=0)
+        o = run(BehaviorDriver(OffLine(), FakeFtg(), BehaviorDriverParams(obstacle_action='ftg')), 1.0)[-1][1]
+        self.assertEqual((o['used'], o['obstacle']), ('planner', False))
 
 
 class Behaviour(unittest.TestCase):

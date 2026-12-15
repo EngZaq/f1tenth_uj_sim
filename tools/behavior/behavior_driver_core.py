@@ -15,6 +15,11 @@ New in F16c:
   blocked_action    what a box that blocks every planner path leads to: 'stop' (default: stop and wait; the box going
                     away lets the planner go on after clear_time) or 'ftg' (after blocked_time hand over to FTG).
                     Team question Q4; 'stop' until it is answered.
+  obstacle_action   (15 Dec) 'planner' (default, unchanged: the planner shifts around a box or stops) or 'ftg':
+                    a confirmed box on the path (the planner would shift for it or is blocked by it) hands the
+                    car to Follow-the-Gap at once; the planner takes back over after the box is behind and the car
+                    is within back_max_d of the line for pose_back_time. Ahmad's architecture: map lap with FTG,
+                    race on the path, FTG in the background for obstacles.
 """
 from dataclasses import dataclass, field
 import sys
@@ -51,6 +56,7 @@ def pose_ok(pose, pose_age, std_xy, std_yaw_deg, amcl_age, v, lim=PoseLimits()):
 @dataclass
 class BehaviorDriverParams:
     blocked_action: str = 'stop'    # 'stop' or 'ftg' (Q4)
+    obstacle_action: str = 'planner'  # 'planner' (default) or 'ftg' (15 Dec)
     scan_timeout: float = 0.25      # s
     fsm: FsmParams = field(default_factory=FsmParams)
     pose: PoseLimits = field(default_factory=PoseLimits)
@@ -58,6 +64,8 @@ class BehaviorDriverParams:
     def __post_init__(self):
         if self.blocked_action not in ('stop', 'ftg'):
             raise ValueError("blocked_action must be 'stop' or 'ftg', got %r" % (self.blocked_action,))
+        if self.obstacle_action not in ('planner', 'ftg'):
+            raise ValueError("obstacle_action must be 'planner' or 'ftg', got %r" % (self.obstacle_action,))
 
 
 class BehaviorDriver:
@@ -69,6 +77,8 @@ class BehaviorDriver:
         fp = p.fsm
         if p.blocked_action == 'stop':          # never leave STOP for FTG because of a box: wait for a free path
             fp = FsmParams(**{**fp.__dict__, 'blocked_time': float('inf')})
+        if p.obstacle_action == 'ftg':
+            fp = FsmParams(**{**fp.__dict__, 'obstacle_to_ftg': True})
         self.fsm = BehaviorFSM(fp, t0)
         self.last_steer = 0.0
 
@@ -86,8 +96,12 @@ class BehaviorDriver:
         # It counts like a pose problem: FTG takes over after pose_lost_time and hands back when the plan is
         # good again within back_max_d of the line.
         track_fail = ok and not pl.get('publish', False) and pl.get('reason') in TRACKER_REFUSALS
+        # a box on the path: the planner sees confirmed boxes (n_obs) and shifts for them (offset) or is blocked
+        obstacle = int(pl.get('n_obs') or 0) > 0 and (abs(float(pl.get('offset') or 0.0)) > 1e-6
+                                                       or pl.get('state') == 'BLOCKED')
         state, source = self.fsm.step(Inputs(t=now, scan_ok=scan_ok, pose_ok=ok and not track_fail, plan_ok=plan_ok,
-                                             offset=float(pl.get('offset') or 0.0), d=float(pl.get('d') or 0.0)))
+                                             offset=float(pl.get('offset') or 0.0), d=float(pl.get('d') or 0.0),
+                                             obstacle=obstacle))
         bridged = False
         if source == 'planner' and not pl.get('publish', False) and fg is not None:
             # The FSM waits pose_lost_time before FALLBACK (no flicker), but the planner has no pose right now:
@@ -108,7 +122,7 @@ class BehaviorDriver:
             out = dict(speed=0.0, steer=self.last_steer, latch=pl.get('latch') if source == 'planner' else None,
                        reason=why if not ok else pl.get('reason'))
         self.last_steer = float(out['steer'])
-        out.update(state=state, source=source, used=source_used, bridged=bridged, pose_ok=ok,
+        out.update(state=state, source=source, used=source_used, bridged=bridged, pose_ok=ok, obstacle=obstacle,
                    pose_reason=why or (pl.get('reason') if track_fail else None), planner_reason=pl.get('reason'),
                    planner=pl.get('state'), ftg=None if fg is None else fg.get('selection'))
         return out

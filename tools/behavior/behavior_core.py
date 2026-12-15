@@ -6,7 +6,9 @@ Decides each cycle who drives:
   AVOID     local planner, shifted around a box
   RETURN    local planner, coming back to the line after a box
   STOP      nobody: speed 0 (no LiDAR, or no free path)
-  FALLBACK  Follow-the-Gap (no map needed): localization lost, or blocked too long
+  FALLBACK  Follow-the-Gap (no map needed): localization lost, or blocked too long, or (obstacle_to_ftg, 15 Dec)
+            a box on the path: FTG drives around or stops for it, the planner takes back over once the path is
+            clear and the car is back near the line
 
 Inputs per cycle (Inputs): scan_ok, pose_ok, plan_ok, offset (chosen target), d (car
 offset from the line), t (s). Hysteresis: a state changes only after its condition has
@@ -26,6 +28,7 @@ class Inputs:
     plan_ok: bool          # planner found a free, steerable path
     offset: float = 0.0    # m, planner's chosen target offset
     d: float = 0.0         # m, car's offset from the line
+    obstacle: bool = False # a confirmed box on the path ahead (planner shifts or is blocked because of it)
 
 
 @dataclass
@@ -37,6 +40,7 @@ class FsmParams:
     clear_time: float = 0.5         # s of free path before leaving STOP
     on_line_d: float = 0.10         # m, RETURN -> FOLLOW when |d| below this
     offset_eps: float = 0.01        # m, |offset| above this = avoiding
+    obstacle_to_ftg: bool = False   # 15 Dec: a box on the path -> FALLBACK (FTG drives) at once; default off
 
 
 class BehaviorFSM:
@@ -69,6 +73,9 @@ class BehaviorFSM:
             self._go(STOP, t, "no scan")
             return self.state, SOURCE[self.state]
         lost = self._held("pose_lost", not u.pose_ok, t)
+        if s in (FOLLOW, AVOID, RETURN, STOP) and p.obstacle_to_ftg and u.obstacle and lost < p.pose_lost_time:
+            self._go(FALLBACK, t, "obstacle -> ftg")
+            return self.state, SOURCE[self.state]
         if s in (FOLLOW, AVOID, RETURN):
             if lost >= p.pose_lost_time:
                 self._go(FALLBACK, t, "pose lost")
@@ -88,7 +95,7 @@ class BehaviorFSM:
             elif self._held("clear", u.pose_ok and u.plan_ok, t) >= p.clear_time:
                 self._go(AVOID if avoiding else (RETURN if abs(u.d) > p.on_line_d else FOLLOW), t, "path free")
         elif s == FALLBACK:
-            good = u.pose_ok and u.plan_ok and abs(u.d) <= p.back_max_d
+            good = u.pose_ok and u.plan_ok and abs(u.d) <= p.back_max_d and not (p.obstacle_to_ftg and u.obstacle)
             if self._held("back", good, t) >= p.pose_back_time:
                 self._go(AVOID if avoiding else (RETURN if abs(u.d) > p.on_line_d else FOLLOW), t, "pose back")
         return self.state, SOURCE[self.state]

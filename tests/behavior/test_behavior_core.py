@@ -164,6 +164,59 @@ class FallbackTest(unittest.TestCase):
         self.assertEqual(st, FALLBACK)
 
 
+class ObstacleToFtgTest(unittest.TestCase):
+    """15 Dec, obstacle_to_ftg: a box on the path hands the car to FTG at once; back after 1 s clear + near line."""
+
+    def fsm(self, on=True):
+        from behavior_core import FsmParams
+        return BehaviorFSM(FsmParams(obstacle_to_ftg=on), 0.0)
+
+    def test_off_by_default_box_means_avoid(self):
+        f = BehaviorFSM()
+        self.assertEqual(run(f, 0.0, 0.5, obstacle=True, offset=0.3)[:2], (AVOID, "planner"))
+
+    def test_box_goes_ftg_at_once_from_follow_avoid_return_stop(self):
+        for start in (FOLLOW, AVOID, RETURN, STOP):
+            f = self.fsm()
+            f.state = start
+            self.assertEqual(f.step(ok(1.0, obstacle=True, offset=0.3))[:2], (FALLBACK, "ftg"), start)
+            self.assertEqual(f.log[-1][3], "obstacle -> ftg")
+
+    def test_stays_ftg_while_box_on_path(self):
+        f = self.fsm()
+        f.step(ok(0.0, obstacle=True))
+        self.assertEqual(run(f, 0.05, 5.0, obstacle=True)[:2], (FALLBACK, "ftg"))
+
+    def test_back_to_planner_after_one_second_clear_and_near_line(self):
+        f = self.fsm()
+        f.step(ok(0.0, obstacle=True))
+        self.assertEqual(run(f, 0.05, 0.9, d=0.05)[0], FALLBACK)          # clear 0.9 s: still FTG
+        self.assertEqual(run(f, 0.95, 0.2, d=0.05)[:2], (FOLLOW, "planner"))
+
+    def test_back_into_return_when_off_line_but_within_back_max_d(self):
+        f = self.fsm()
+        f.step(ok(0.0, obstacle=True))
+        self.assertEqual(run(f, 0.05, 1.2, d=0.2)[0], RETURN)
+
+    def test_stays_ftg_when_far_from_line(self):
+        f = self.fsm()
+        f.step(ok(0.0, obstacle=True))
+        self.assertEqual(run(f, 0.05, 3.0, d=0.5)[0], FALLBACK)
+
+    def test_box_flicker_resets_the_back_timer(self):
+        f = self.fsm()
+        f.step(ok(0.0, obstacle=True))
+        run(f, 0.05, 0.8)
+        f.step(ok(0.85, obstacle=True))
+        self.assertEqual(run(f, 0.9, 0.9)[0], FALLBACK)                    # 0.9 s after the flicker
+        self.assertEqual(run(f, 1.8, 0.3)[0], FOLLOW)
+
+    def test_no_scan_still_stops(self):
+        f = self.fsm()
+        f.step(ok(0.0, obstacle=True))
+        self.assertEqual(f.step(ok(0.05, scan_ok=False, obstacle=True))[:2], (STOP, "none"))
+
+
 class LogTest(unittest.TestCase):
     def test_transitions_are_logged_with_reason(self):
         f = BehaviorFSM()
