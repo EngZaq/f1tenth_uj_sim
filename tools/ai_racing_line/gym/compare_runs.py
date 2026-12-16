@@ -34,6 +34,8 @@ def matches(v, pred):
         return '-'
     if p.startswith('fail'):
         return 'yes' if v == 'FAIL' else 'NO'
+    if p.startswith('marginal'):                 # 16 Dec: a run predicted at the edge (XTE 0.3-0.4 m)
+        return 'yes' if v == 'marginal' else 'NO'
     return 'yes' if v == 'clean' else 'NO'
 
 

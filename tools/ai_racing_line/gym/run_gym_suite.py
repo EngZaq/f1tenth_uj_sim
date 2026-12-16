@@ -106,7 +106,7 @@ def runs_technical():
         'T-3.0-mpc': 'clean 11.72 s, XTE 0.11', 'T-2.0-pp-comp-defects': 'marginal 17.75 s, XTE 0.40',
         'T-2.0-mpc-defects': 'clean 16.95 s, XTE 0.12, offset found +0.03',
         'T-3.0-pp-comp-defects': 'FAIL: XTE stop (0.56)', 'T-3.0-mpc-defects': 'clean 11.93 s, XTE 0.15, offset +0.03',
-        'T-2.0-shadow': 'same laps as T-2.0-pp (MPC only computes)'}
+        'T-2.0-shadow': 'marginal: the T-2.0-pp laps (MPC only computes; 16 Dec Gym: 17.16 s, XTE 0.29)'}
     out = []
     for v in (2.0, 2.5, 3.0):
         pp = dict(v_max=v, a_lat=3.0, a_accel=2.0, a_brake=2.0)
