@@ -108,6 +108,8 @@ class PlanDriver:
         self.last_offset = 0.0
         self.latch = None
         self.n_on_wall = 0            # boxes dropped by the map filter in the last scan
+        self.last_dets = np.zeros((0, 2))   # 16 Dec: this scan's boxes (map frame, after the map filter) for the tracker
+        self.ignore = None                  # 16 Dec: (K, 2) moving-track positions + tol: not boxes for the planner
 
     # -------------------------------------------------------------- boxes
     def update_boxes(self, scan, pose_at_scan, now):
@@ -118,6 +120,11 @@ class PlanDriver:
             mx, my, mr = mx[~wall], my[~wall], mr[~wall]
         else:
             self.n_on_wall = 0
+        self.last_dets = np.c_[mx, my] if mx.size else np.zeros((0, 2))
+        if self.ignore is not None and len(self.ignore[0]) and mx.size:
+            pts, tol = self.ignore
+            near = np.min(np.hypot(mx[:, None] - pts[None, :, 0], my[:, None] - pts[None, :, 1]), axis=1) < tol
+            mx, my, mr = mx[~near], my[~near], mr[~near]
         ok = confirm_obstacles(*self.prev_xy, mx, my, self.p.confirm_tol)
         self.prev_xy = (mx, my)
         self.mem = remember_obstacles(self.mem, mx[ok], my[ok], mr[ok], now, self.p.memory_s, self.p.confirm_tol)

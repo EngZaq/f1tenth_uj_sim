@@ -57,6 +57,7 @@ def pose_ok(pose, pose_age, std_xy, std_yaw_deg, amcl_age, v, lim=PoseLimits()):
 class BehaviorDriverParams:
     blocked_action: str = 'stop'    # 'stop' or 'ftg' (Q4)
     obstacle_action: str = 'planner'  # 'planner' (default) or 'ftg' (15 Dec)
+    moving: object = None           # 16 Dec: motion_core.MovingParams = trail / yield for moving objects; None = off
     scan_timeout: float = 0.25      # s
     fsm: FsmParams = field(default_factory=FsmParams)
     pose: PoseLimits = field(default_factory=PoseLimits)
@@ -80,12 +81,20 @@ class BehaviorDriver:
         if p.obstacle_action == 'ftg':
             fp = FsmParams(**{**fp.__dict__, 'obstacle_to_ftg': True})
         self.fsm = BehaviorFSM(fp, t0)
+        self.moving = None
+        if p.moving is not None:
+            from motion_core import MovingLayer
+            self.moving = MovingLayer(p.moving)
+        self.mv = dict(action='NONE', v_limit=float('inf'), reason=None, objects=[])
+        self.mv_scan_t = None
         self.last_steer = 0.0
 
     def step(self, scan, scan_t, pose_at_scan, pose, v_meas, now, mux_mode='AUTO_ACTIVE', mux_fresh=True,
              pose_age=0.0, std_xy=None, std_yaw_deg=None, amcl_age=None):
         ok, why = pose_ok(pose, pose_age, std_xy, std_yaw_deg, amcl_age, v_meas, self.p.pose)
         scan_ok = scan is not None and scan_t is not None and now - scan_t <= self.p.scan_timeout
+        if self.moving is not None:
+            self.planner.ignore = (self.moving.moving_xy(), self.moving.p.ignore_tol)
         pl = self.planner.step(scan, pose_at_scan if ok else None, pose if ok else None, v_meas, now, mux_mode,
                                mux_fresh) if scan is not None else dict(publish=False, reason='NO_SCAN', speed=0.0,
                                                                         steer=0.0, latch=None, state='STOP')
@@ -121,7 +130,16 @@ class BehaviorDriver:
             source_used = 'none'
             out = dict(speed=0.0, steer=self.last_steer, latch=pl.get('latch') if source == 'planner' else None,
                        reason=why if not ok else pl.get('reason'))
+        if self.moving is not None and ok and 's' in pl and scan_t is not None and scan_t != self.mv_scan_t:
+            self.mv_scan_t = scan_t                     # one tracker step per new scan, at its stamp
+            self.mv = self.moving.step(scan_t, self.planner.last_dets, float(pl['s']), float(pl.get('d') or 0.0),
+                                       self.planner.path)
+        if self.moving is not None and source_used == 'planner' and self.mv['action'] != 'NONE':
+            out = dict(out, speed=min(float(out['speed']), self.mv['v_limit']))
         self.last_steer = float(out['steer'])
+        if self.moving is not None:
+            out.update(moving=self.mv['action'], moving_reason=self.mv['reason'],
+                       n_moving=sum(o['cls'] in ('SAME', 'ONCOMING', 'CROSSING') for o in self.mv['objects']))
         out.update(state=state, source=source, used=source_used, bridged=bridged, pose_ok=ok, obstacle=obstacle,
                    pose_reason=why or (pl.get('reason') if track_fail else None), planner_reason=pl.get('reason'),
                    planner=pl.get('state'), ftg=None if fg is None else fg.get('selection'))
