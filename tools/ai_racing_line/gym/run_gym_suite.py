@@ -39,9 +39,10 @@ PP_B = dict(v_max=1.5, a_lat=1.5, a_accel=0.5, a_brake=1.0)
 PP_C = dict(v_max=3.0, a_lat=1.5, a_accel=1.5, a_brake=1.5)
 
 
-def R(name, track, line, pp, delay, comp, predict, wheelbase=None, speed_csv=None, ctrl='pp'):
+def R(name, track, line, pp, delay, comp, predict, wheelbase=None, speed_csv=None, ctrl='pp', pp_extra='',
+      offset=0.0, play=0.0):
     return dict(name=name, track=track, line=line, pp=pp, delay=delay, comp=comp, predict=predict,
-                wheelbase=wheelbase, speed_csv=speed_csv, ctrl=ctrl)
+                wheelbase=wheelbase, speed_csv=speed_csv, ctrl=ctrl, pp_extra=pp_extra, offset=offset, play=play)
 
 
 def runs_all():
@@ -82,7 +83,46 @@ def runs_all():
                    'clean but XTE > 0.30 m (offline: GA 0.39, TUM 0.33); slower or less margin than DGA'))
     r += runs_formula()
     r += runs_mpc()
+    r += runs_technical()
     return r
+
+
+def runs_technical():
+    """16 Dec: the hard map ('technical', 34 m, bends down to R 1.9 m, narrow) with the CAR's own driver: the car repo's
+    pure_pursuit_driver.py (branch zaid/mpc-controller) through pp_sim_fast.py, as PP (today's car), PP with
+    steer_delay_s 0.25 (its best), or with -p controller:=mpc (the same file and parameters the car will run; the Gym's
+    chain: mpc_delay_s 0.30, mpc_tau_s 0.05 (its servo), mpc_ref_x_m 0 (its pose is the centre of mass), yaw rate from
+    /ego_racecar/odom). Line ga_line_D_3mps_lat3, PP's speed profile a_lat 3, accel / brake 2 m/s^2, v_max 2.0 / 2.5 /
+    3.0. Every PP stop check (XTE 0.4 m, heading 35 deg) stays on. Defects: the relay adds the 13 Dec steering offset
+    +0.03 rad and +/-0.03 rad play. Predictions: mpc.py technical (the car's Tracker driving the offline Gym car)."""
+    line = 'tools/ai_racing_line/results_gym_technical/ga_line_D_3mps_lat3.csv'
+    mpc = ('-p controller:=mpc -p mpc_delay_s:=0.30 -p mpc_tau_s:=0.05 -p mpc_ref_x_m:=0.0 '
+           '-p yaw_rate_topic:=/ego_racecar/odom')
+    pred = {
+        'T-2.0-pp': 'clean 17.05 s, XTE 0.23', 'T-2.0-pp-comp': 'clean 16.83 s, XTE 0.07',
+        'T-2.0-mpc': 'clean 16.78 s, XTE 0.07', 'T-2.5-pp': 'FAIL: XTE stop (0.43)',
+        'T-2.5-pp-comp': 'clean 13.68 s, XTE 0.18', 'T-2.5-mpc': 'clean 13.43 s, XTE 0.08',
+        'T-3.0-pp': 'FAIL: XTE stop (0.48)', 'T-3.0-pp-comp': 'FAIL: XTE stop, wall',
+        'T-3.0-mpc': 'clean 11.72 s, XTE 0.11', 'T-2.0-pp-comp-defects': 'marginal 17.75 s, XTE 0.40',
+        'T-2.0-mpc-defects': 'clean 16.95 s, XTE 0.12, offset found +0.03',
+        'T-3.0-pp-comp-defects': 'FAIL: XTE stop (0.56)', 'T-3.0-mpc-defects': 'clean 11.93 s, XTE 0.15, offset +0.03',
+        'T-2.0-shadow': 'same laps as T-2.0-pp (MPC only computes)'}
+    out = []
+    for v in (2.0, 2.5, 3.0):
+        pp = dict(v_max=v, a_lat=3.0, a_accel=2.0, a_brake=2.0)
+        out += [R('T-%.1f-pp' % v, 'technical', line, pp, 0.26, 0.0, pred['T-%.1f-pp' % v], wheelbase=0.33),
+                R('T-%.1f-pp-comp' % v, 'technical', line, pp, 0.26, 0.25, pred['T-%.1f-pp-comp' % v], wheelbase=0.33),
+                R('T-%.1f-mpc' % v, 'technical', line, pp, 0.26, 0.0, pred['T-%.1f-mpc' % v], wheelbase=0.33,
+                  pp_extra=mpc)]
+    for v in (2.0, 3.0):
+        pp = dict(v_max=v, a_lat=3.0, a_accel=2.0, a_brake=2.0)
+        out += [R('T-%.1f-pp-comp-defects' % v, 'technical', line, pp, 0.26, 0.25, pred['T-%.1f-pp-comp-defects' % v],
+                  wheelbase=0.33, offset=0.03, play=0.03),
+                R('T-%.1f-mpc-defects' % v, 'technical', line, pp, 0.26, 0.0, pred['T-%.1f-mpc-defects' % v],
+                  wheelbase=0.33, pp_extra=mpc, offset=0.03, play=0.03)]
+    out.append(R('T-2.0-shadow', 'technical', line, dict(v_max=2.0, a_lat=3.0, a_accel=2.0, a_brake=2.0), 0.26, 0.0,
+                 pred['T-2.0-shadow'], wheelbase=0.33, pp_extra=mpc.replace('controller:=mpc', 'controller:=mpc_shadow')))
+    return out
 
 
 def runs_mpc():
@@ -210,12 +250,15 @@ def one_run(run, repo, car_repo, out, laps, dry):
     gym = (f'env TRACK={run["track"]} LINE={q(run["line"])} zsh scripts/run_sim_line.zsh open_foxglove:=false')
     shim = f'python3 tools/behavior/car_contract_shim.py --ros-args -p max_speed:={pp["v_max"]:.2f}'
     relay = f'python3 tools/ai_racing_line/gym/delay_relay.py --ros-args -p delay_s:={run["delay"]:.3f}'
+    if run.get('offset') or run.get('play'):
+        relay += f' -p steer_offset_rad:={run["offset"]:.3f} -p play_rad:={run["play"]:.3f}'
     logger = (f'python3 tools/ai_racing_line/gym/lap_logger.py --line {q(run["line"])} --map {MAPS[run["track"]]} '
               f'--out {q(str(d))} --laps {laps} --timeout {timeout:.0f} --stall 8')
     ppargs = (f'--ros-args -r /exploration/drive:=/pp/drive -p path_csv:={q(str(line))} -p map_frame:=car_map '
               f'-p base_frame:=ego_racecar/base_link -p speed_topic:=/ego_racecar/odom -p speed_profile:=true '
               f'-p v_max_mps:={pp["v_max"]} -p a_lat_mps2:={pp["a_lat"]} -p a_accel_mps2:={pp["a_accel"]} '
-              f'-p a_brake_mps2:={pp["a_brake"]} -p steer_delay_s:={run["comp"]}')
+              f'-p a_brake_mps2:={pp["a_brake"]} -p steer_delay_s:={run["comp"]}'
+              + (f' {run["pp_extra"]}' if run.get('pp_extra') else ''))
     if run.get('ctrl') == 'mpc':
         prof = (f'-p speed_csv:={q(str(repo / run["speed_csv"]))}' if run.get('speed_csv') else
                 f'-p v_max_mps:={pp["v_max"]} -p a_lat_mps2:={pp["a_lat"]} -p a_accel_mps2:={pp["a_accel"]} '

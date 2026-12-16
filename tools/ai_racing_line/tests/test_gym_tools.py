@@ -132,6 +132,34 @@ def test_relay():
     assert all(abs(x - 0.26) <= 0.0125 for x in lags), (min(lags), max(lags))
     assert [m.drive.speed for _, m in out] == [v for _, v in sent]
     print(f'OK relay: 50 commands, delay {min(lags):.3f}-{max(lags):.3f} s, order kept')
+    # 16 Dec: car defects in the relay: offset + play (backlash)
+    fake_ros.World.reset()
+    fake_ros.install(params={'delay_s': 0.26, 'steer_offset_rad': 0.03, 'play_rad': 0.02})
+    importlib.reload(delay_relay)
+    steer = [0.0, 0.01, 0.05, 0.04, 0.03, -0.01, -0.02, 0.0]
+    want = [0.03, 0.03, 0.06, 0.06, 0.06, 0.04, 0.03, 0.03]       # wheel = backlash(cmd, 0.02) + 0.03
+    k = []
+
+    def hook2(t):
+        if len(k) < len(steer):
+            m = fake_ros.sys.modules['ackermann_msgs.msg'].AckermannDriveStamped(
+                header=fake_ros._ns(stamp=None), drive=fake_ros._ns(speed=1.0, steering_angle=steer[len(k)]))
+            k.append(t)
+            fake_ros.World.publish('/pp/drive', m)
+        elif t > k[-1] + 0.5:
+            fake_ros.shutdown()
+    fake_ros.World.hook = hook2
+    import rclpy as rclpy2
+    orig2 = rclpy2.spin_once
+
+    def spin2(node, timeout_sec=None):
+        while rclpy2.ok():
+            orig2(node)
+    rclpy2.spin = spin2
+    delay_relay.main()
+    got = [round(m.drive.steering_angle, 4) for _, m in fake_ros.World.published.get('/exploration/drive', [])]
+    assert got == want, got
+    print('OK relay defects: steering offset +0.03 rad and play 0.02 rad applied as backlash + offset')
 
 
 def test_compare():
@@ -163,7 +191,7 @@ def test_compare():
 def test_suite_cli():
     r = subprocess.run([sys.executable, str(AI / 'gym/run_gym_suite.py'), '--list'], capture_output=True, text=True,
                        check=True)
-    assert len(r.stdout.strip().splitlines()) == 32, r.stdout
+    assert len(r.stdout.strip().splitlines()) == 46, r.stdout
     with tempfile.TemporaryDirectory() as d:
         r = subprocess.run([sys.executable, str(AI / 'gym/run_gym_suite.py'), '--dry-run', '--out', d,
                             '--only', 'G2-C-ga-delay'], capture_output=True, text=True, check=True)
@@ -178,7 +206,7 @@ def test_suite_cli():
                             '--only', 'M-F-mpc'], capture_output=True, text=True, check=True)
         assert 'mpc.py node' in r.stdout and 'ga_formula_line_F_max_gym_speed.csv' in r.stdout \
             and '-r /exploration/drive:=/pp/drive' in r.stdout and 'max_speed:=8.00' in r.stdout, r.stdout
-    print('OK run_gym_suite: 32 runs listed, dry-run commands complete (race-car speed file, MPC node)')
+    print('OK run_gym_suite: 46 runs listed, dry-run commands complete (race-car speed file, MPC node)')
 
 
 

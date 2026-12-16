@@ -32,7 +32,9 @@ Results in this model (hall map, Gym car, 0.26 s delay + 0.04 s loop latency; 14
 
   python3 mpc.py validate                      # GymCar + PP copy vs the measured Gym runs
   python3 mpc.py defects                       # the real car's defects (15 Dec tests) with / without compensation
-  python3 mpc.py car                           # the UJ car model (CarSim, mpc_core.CAR): PP vs MPC, 1.5-3.0 m/s
+  python3 mpc.py car [--track technical]       # the UJ car model (CarSim, mpc_core.CAR): PP vs MPC, 1.5-3.0 m/s
+  python3 mpc.py delay [--track technical]     # assumed vs true steering delay -> max XTE (the setting that matters)
+  python3 mpc.py technical --car-repo ~/f1tenth_uj_car   # the car's own driver code on the hard map: T-* predictions
 The controller itself lives in mpc_core.py (NumPy only); the car repo vendors it into pure_pursuit_driver.py
 (-p controller:=mpc / mpc_shadow, 16 Dec).
   python3 mpc.py node --ros-args -p path_csv:=... [-p speed_csv:=...]    # ROS 2 node (see node())
@@ -50,7 +52,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from line import Limits, geometry, speed_profile  # noqa: E402
 from track import load_map  # noqa: E402
-from mpc_core import CAR, CAR_DELAY_S, CAR_STEER, CAR_TUNING, GYM, MPC, Path  # noqa: E402,F401
+from mpc_core import CAR, CAR_DELAY_S, CAR_STEER, CAR_TUNING, GYM, MPC, Path as LinePath  # noqa: E402,F401
 
 REPO = HERE.parents[1]
 MAPS = dict(technical=REPO / 'maps/uj_technical_loop_v1.yaml',
@@ -140,7 +142,7 @@ class GymCar:
 
 
 # ---------------------------------------------------------------- the line ------------------------------------------
-class Line(Path):
+class Line(LinePath):
     def __init__(self, csv, speed_csv=None):
         a = np.genfromtxt(csv, delimiter=',', names=True)
         v = None
@@ -474,10 +476,14 @@ def car_mpc(line, **kw):
     return MPC(line, **a)
 
 
-def car_check(speeds=(1.5, 2.0, 2.5, 3.0), a_lat=3.0, extra=None):
-    """PP (car settings: Ld 0.6-1.6, stop 0.4 m / 35 deg, its best steer_delay_s 0.25) vs MPC on CarSim, hall line,
-    each speed, nominal car and the car with the 13 Dec defects (gain 1.15, play 0.03 rad, offset +0.03 rad)."""
-    gm = load_map(str(MAPS['hall']))
+CAR_LINES = dict(hall=CAR_LINE, technical='results_gym_technical/ga_line_D_3mps_lat3.csv')
+
+
+def car_check(speeds=(1.5, 2.0, 2.5, 3.0), a_lat=3.0, extra=None, track='hall'):
+    """PP (car settings: Ld 0.6-1.6, stop 0.4 m / 35 deg, its best steer_delay_s 0.25) vs MPC on CarSim, the
+    track's line, each speed, nominal car and the car with the 13 Dec defects (gain 1.15, play 0.03 rad, offset
+    +0.03 rad)."""
+    gm = load_map(str(MAPS[track]))
     rows = []
     cars = [('nominal car', dict()), ('car with 13 Dec defects', dict(gain=1.15, play=0.03, offset=0.03))]
     if extra:
@@ -486,7 +492,7 @@ def car_check(speeds=(1.5, 2.0, 2.5, 3.0), a_lat=3.0, extra=None):
         for v in speeds:
             res = []
             for kind in ('pp', 'pp-comp', 'mpc'):
-                ln = Line(HERE / CAR_LINE)
+                ln = Line(HERE / CAR_LINES[track])
                 ln.profile_pp(v, a_lat, 2.0, 2.0)
                 c = (PurePursuit(ln, wheelbase=0.26) if kind == 'pp' else
                      PurePursuit(ln, wheelbase=0.26, comp=0.25) if kind == 'pp-comp' else car_mpc(ln))
@@ -497,6 +503,136 @@ def car_check(speeds=(1.5, 2.0, 2.5, 3.0), a_lat=3.0, extra=None):
                                                        r['clr']) for k, r in zip(('PP', 'PP-comp', 'MPC'), res)),
                   flush=True)
     return rows
+
+
+def delay_table(track='technical', v=3.0):
+    """16 Dec finding: what matters most on the car is telling the MPC the right delay. Max XTE [m] on CarSim (13 Dec
+    defects off), the track's line at v, for the delay the MPC assumes (rows) vs the car's true command -> wheel ->
+    pose delay (columns); X = did not finish."""
+    gm = load_map(str(MAPS[track]))
+    trues = (0.10, 0.15, 0.20, 0.25, 0.30)
+    print('%s, %.1f m/s, max XTE [m]; columns = true delay [s]' % (track, v))
+    print('assumed  ' + '  '.join('%6.2f' % x for x in trues))
+    for asm in (0.10, 0.15, 0.20, 0.25, 0.30):
+        row = []
+        for true in trues:
+            ln = Line(HERE / CAR_LINES[track])
+            ln.profile_pp(v, 3.0, 2.0, 2.0)
+            r = run_car(ln, car_mpc(ln, delay=asm), gm, dead=true - 0.05)
+            row.append('%6s' % (('%.2f' % r['xmax']) if r['ok'] else 'X'))
+        print('  %.2f   ' % asm + '  '.join(row), flush=True)
+
+
+# ---------------------------------------------------------------- the car's own driver code in the Gym car --------
+def car_driver(car_repo, wheelbase=0.33):
+    """import the car repo's pure_pursuit_driver (the file that runs on the Jetson), set up like pp_sim_fast.py:
+    speed ceiling raised, the Gym car's wheelbase. SIMULATION ONLY."""
+    p = str(Path(car_repo).expanduser() / 'tools/real_car_tests')
+    if p not in sys.path:
+        sys.path.insert(0, p)
+    import pure_pursuit_driver as ppd
+    ppd.SPEED_CEILING = 9.0
+    get0 = getattr(ppd.vp, '_get0', ppd.vp.get)
+    ppd.vp._get0 = get0
+    ppd.vp.get = lambda cfg, key, *a, **k: wheelbase if key == 'vehicle.wheelbase_m' else get0(cfg, key, *a, **k)
+    return ppd
+
+
+def run_tracker(ppd, csv, params, gm, laps=4, delay=0.30, offset=0.0, play=0.0, dt_ctrl=0.05):
+    """The car's Tracker (PP or its MPC, with every PP stop check and the accel ramp) driving GymCar through the
+    relay's delay / offset / play and the shim's caps; the mux's command TTL (0.22 s) stops the car for good when the
+    driver stops publishing. Returns ok, laps, flying lap, true XTE, clearance, collisions, stop reasons."""
+    path = ppd.load_path(str(csv))
+    tr = ppd.Tracker(path, params)
+    ln = Line(csv)
+    car = GymCar(ln.x[0], ln.y[0], ln.yaw[0])
+    nd = int(round(delay / car.dt))
+    q = [(0.0, 0.0)] * nd
+    cmd, last, t, kp, lap, t0, xte, clr, coll, inc, kl = (0.0, 0.0), 0.0, 0.0, 0, [], None, [], 9.0, 0, False, None
+    stops, stopped, wheel, i = {}, False, 0.0, 0
+    nctrl = int(round(dt_ctrl / car.dt))
+    tmax = laps * ln.L / 0.5 + 20
+    while len(lap) < laps and t < tmax:
+        if i % nctrl == 0:
+            x, y, th = car.pose
+            r = tr.step((x, y, th), car.v, t, pose_age=0.02, yaw_rate=car.s[5])
+            if r['publish']:
+                cmd, last = (r['steer'], r['speed']), t
+            elif r['reason']:
+                stops[r['reason']] = stops.get(r['reason'], 0) + 1
+            kt = ln.nearest(x, y, kl)
+            xte.append(ln.errors(kt, x, y, th)[0])
+            kl = kt
+            if kl < kp and kp - kl > ln.n / 2:
+                if t0 is not None:
+                    lap.append(t - t0)
+                t0 = t
+            if t0 is None and car.v > 0.05:
+                t0 = t
+            kp = kl
+        if t - last > 0.22:
+            stopped = True                      # mux: command TTL -> STOP, latched
+        st, sp = (0.0, 0.0) if stopped else cmd
+        q.append((st, sp))
+        std, spd = q.pop(0)
+        if offset or play:
+            if std > wheel + play:
+                wheel = std - play
+            elif std < wheel - play:
+                wheel = std + play
+            std = wheel + offset
+        std = max(-SHIM['right'], min(SHIM['left'], std))
+        car.step(std, spd)
+        t += car.dt
+        i += 1
+        if i % 5 == 0:
+            c = gm.clear(car.corners()[:, 0], car.corners()[:, 1])
+            cm = float(c.min())
+            clr = min(clr, cm)
+            hit = cm < gm.res * 0.6
+            if hit and not inc:
+                coll += 1
+            inc = hit
+        if stopped and car.v < 0.05:
+            break
+    xa = np.abs(np.array(xte)) if xte else np.zeros(1)
+    fly = lap[1:]
+    return dict(ok=len(lap) >= laps and not stopped and coll == 0, laps=len(lap),
+                fly=round(float(np.mean(fly)), 2) if fly else None, xmax=round(float(xa.max()), 3),
+                xrms=round(float(np.sqrt(np.mean(xa ** 2))), 3), clr=round(clr, 3), coll=coll, stops=stops,
+                offset_est=None if getattr(tr, 'mpc', None) is None else round(tr.mpc.bias, 4))
+
+
+# The 'technical' map (the hard one) with the car's driver code: the T-* runs of run_gym_suite.py
+T_LINE = 'results_gym_technical/ga_line_D_3mps_lat3.csv'
+T_PROFILE = dict(a_lat_mps2=3.0, a_accel_mps2=2.0, a_brake_mps2=2.0)
+T_MPC = dict(controller='mpc', mpc_delay_s=0.30, mpc_tau_s=0.05, mpc_ref_x_m=0.0)   # the Gym's chain / servo / pose
+
+
+def t_runs():
+    """(name, speed, driver params, relay offset, relay play) of the T-* Gym runs"""
+    out = []
+    for v in (2.0, 2.5, 3.0):
+        out.append(('T-%.1f-pp' % v, v, {}, 0.0, 0.0))
+        out.append(('T-%.1f-pp-comp' % v, v, dict(steer_delay_s=0.25), 0.0, 0.0))
+        out.append(('T-%.1f-mpc' % v, v, dict(T_MPC), 0.0, 0.0))
+    for v in (2.0, 3.0):
+        out.append(('T-%.1f-pp-comp-defects' % v, v, dict(steer_delay_s=0.25), 0.03, 0.03))
+        out.append(('T-%.1f-mpc-defects' % v, v, dict(T_MPC), 0.03, 0.03))
+    out.append(('T-2.0-shadow', 2.0, dict(T_MPC, controller='mpc_shadow'), 0.0, 0.0))
+    return out
+
+
+def technical(car_repo, laps=4):
+    """offline predictions of the T-* runs with the car's own driver code (needs the car repo)"""
+    ppd = car_driver(car_repo)
+    gm = load_map(str(MAPS['technical']))
+    for name, v, prm, off, play in t_runs():
+        params = dict(T_PROFILE, speed_profile=True, v_max_mps=v, speed_mps=v, **prm)
+        r = run_tracker(ppd, HERE / T_LINE, params, gm, laps=laps, offset=off, play=play)
+        print('%-26s %s lap %5s s, XTE max %.2f / RMS %.3f m, clearance %.2f m, collisions %d, stops %s%s' % (
+            name, 'clean' if r['ok'] else 'FAIL ', r['fly'], r['xmax'], r['xrms'], r['clr'], r['coll'],
+            r['stops'] or '-', '' if r['offset_est'] is None else ', offset found %+.3f' % r['offset_est']), flush=True)
 
 
 # ---------------------------------------------------------------- validation against measured Gym runs --------------
@@ -678,15 +814,21 @@ def main():
     if len(sys.argv) > 1 and sys.argv[1] == 'node':
         return node(sys.argv[2:])
     ap = argparse.ArgumentParser()
-    ap.add_argument('cmd', choices=['validate', 'defects', 'car'])
+    ap.add_argument('cmd', choices=['validate', 'defects', 'car', 'technical', 'delay'])
     ap.add_argument('--laps', type=int, default=3)
+    ap.add_argument('--track', default='hall', choices=sorted(MAPS))
+    ap.add_argument('--car-repo', default='~/f1tenth_uj_car')
     a = ap.parse_args()
     if a.cmd == 'validate':
         validate(a.laps)
     elif a.cmd == 'defects':
         defects()
     elif a.cmd == 'car':
-        car_check()
+        car_check(track=a.track)
+    elif a.cmd == 'technical':
+        technical(a.car_repo)
+    elif a.cmd == 'delay':
+        delay_table(a.track)
 
 
 if __name__ == '__main__':
