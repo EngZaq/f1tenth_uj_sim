@@ -158,8 +158,11 @@ def zsh(cmd, repo):
     the network changed under a run that never needed it.
     16 Dec: every run aborted with 'Failed to find a free participant index for domain 42': on loopback CycloneDDS
     has no multicast and gives each process a participant index, by default at most 10 (MaxAutoParticipantIndex 9);
-    the Gym launch + relay + shim + driver + logger + the ros2 daemon pass that. CYCLONE_LO raises it to 120."""
-    loc = f'export ROS_LOCALHOST_ONLY=1 CYCLONEDDS_URI={shlex.quote(CYCLONE_LO)} && ' if LOCAL_DDS else ''
+    the Gym launch + relay + shim + driver + logger + the ros2 daemon pass that. CYCLONE_LO raises it to 120.
+    16 Dec (2nd run): ROS_LOCALHOST_ONLY=1 together with CYCLONE_LO made every node abort ('lo: the same interface
+    may not be selected twice': the rmw adds lo itself). CYCLONE_LO alone pins loopback, so ROS_LOCALHOST_ONLY is
+    unset here."""
+    loc = f'unset ROS_LOCALHOST_ONLY; export CYCLONEDDS_URI={shlex.quote(CYCLONE_LO)} && ' if LOCAL_DDS else ''
     return ['zsh', '-c', f'cd {shlex.quote(str(repo))} && source scripts/sim_env.zsh >/dev/null && {loc}exec {cmd}']
 
 
@@ -293,8 +296,8 @@ def main():
     ap.add_argument('--list', action='store_true')
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--network', action='store_true',
-                    help='let DDS use the network (default: localhost only, immune to Wi-Fi changes; watch with '
-                         'ROS_LOCALHOST_ONLY=1 in your own terminal)')
+                    help='let DDS use the network (default: loopback only, immune to Wi-Fi changes; to watch from '
+                         'your own terminal, paste the export line the suite prints)')
     a = ap.parse_args()
     global LOCAL_DDS
     LOCAL_DDS = not a.network
@@ -323,6 +326,9 @@ def main():
         datetime.now().strftime('%Y%m%d_%H%M')
     out.mkdir(parents=True, exist_ok=True)
     print(f'{len(runs)} runs -> {out}  (about {2 + len(runs) * 3} min)')
+    if LOCAL_DDS:
+        print('to watch topics from another terminal: unset ROS_LOCALHOST_ONLY; export CYCLONEDDS_URI='
+              + shlex.quote(CYCLONE_LO))
     try:
         for r in runs:
             one_run(r, repo, car, out, a.laps, a.dry_run)
