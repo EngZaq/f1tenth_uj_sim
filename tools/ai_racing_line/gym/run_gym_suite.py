@@ -145,14 +145,21 @@ FORMULA_PREDICTIONS = {
 }
 
 LOCAL_DDS = True     # --network to turn off
+CYCLONE_LO = ('<CycloneDDS><Domain id="any"><General><Interfaces><NetworkInterface name="lo"/></Interfaces>'
+              '<AllowMulticast>false</AllowMulticast></General><Discovery><ParticipantIndex>auto</ParticipantIndex>'
+              '<MaxAutoParticipantIndex>120</MaxAutoParticipantIndex><Peers><Peer address="localhost"/></Peers>'
+              '</Discovery></Domain></CycloneDDS>')
 
 
 def zsh(cmd, repo):
     """A command in a zsh with the team's ROS environment (scripts/sim_env.zsh), as one process group.
     ROS_LOCALHOST_ONLY=1: the suite's DDS traffic stays on the loopback interface. 13 Dec G4-C-ga-comp-wb33 died
     after 2 clean laps with CycloneDDS 'ddsi_udp_conn_write to udp/192.168.1.41 ... failed' (the Wi-Fi address):
-    the network changed under a run that never needed it."""
-    loc = 'export ROS_LOCALHOST_ONLY=1 && ' if LOCAL_DDS else ''
+    the network changed under a run that never needed it.
+    16 Dec: every run aborted with 'Failed to find a free participant index for domain 42': on loopback CycloneDDS
+    has no multicast and gives each process a participant index, by default at most 10 (MaxAutoParticipantIndex 9);
+    the Gym launch + relay + shim + driver + logger + the ros2 daemon pass that. CYCLONE_LO raises it to 120."""
+    loc = f'export ROS_LOCALHOST_ONLY=1 CYCLONEDDS_URI={shlex.quote(CYCLONE_LO)} && ' if LOCAL_DDS else ''
     return ['zsh', '-c', f'cd {shlex.quote(str(repo))} && source scripts/sim_env.zsh >/dev/null && {loc}exec {cmd}']
 
 
