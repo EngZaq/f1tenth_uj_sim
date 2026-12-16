@@ -130,7 +130,8 @@ if __name__ == "__main__":
 
 # ---------------------------------------------------------------- behaviour driver (S8, 9 Dec)
 BEHAVIOR_FILES = ("behavior_core.py", "behavior_driver_core.py", "follow_core.py", "frenet_core.py",
-                  "local_planner_core.py", "obstacle_detector_core.py", "planner_driver_core.py")
+                  "local_planner_core.py", "obstacle_detector_core.py", "planner_driver_core.py",
+                  "map_core.py", "tracker_core.py", "motion_core.py")      # 16 Dec: + map, tracker, moving layer
 CAR_BEH = CAR / "tools/real_car_tests/behavior_driver.py" if CAR else None
 
 
