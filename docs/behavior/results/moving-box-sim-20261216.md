@@ -19,3 +19,5 @@ Pass criteria (written before the run): no contact; box clearance ≥ 0.20 m; th
 `> 0.9 m` = the box never came within 1.2 m of the car centre (the loop measures only nearer boxes).
 
 Limits: a new moving box is a still box for the planner for its first 0.5–1 s (confirm 3 hits + class hold 0.2 s + speed above 0.10 m/s), so the car may stop briefly before it trails. Unit tests: tracker 25, classify / predict / layer 26 (`test_motion_core.py`); the behaviour suite 431 passed (the 2 car-contract tests need the car repo on `ahmad/ftg-deep-aim`).
+
+Update 16 Dec afternoon: with the displacement gate (F30, from the real bags, [tracker-real-bags-20261215.md](tracker-real-bags-20261215.md)) the same runs give: no box 23.8 s; same direction 50.9 s (TRAIL only in short spells: the 0.25 m/s box needs 1.4 s of tracking to count as moving, and the sim detector loses it for seconds in the bends); crossing YIELD 7.0–7.7 s, then the same short AVOID as without the layer, 27.2 s; oncoming guard stop as before. No contact in any case.

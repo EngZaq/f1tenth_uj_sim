@@ -212,8 +212,58 @@ class MovingLayerTests(unittest.TestCase):
         self.assertNotEqual(out['action'], 'YIELD')
 
     def test_oncoming_in_corridor_yields(self):
-        _, out = self.run_layer(lambda t: [2.8 - 0.3 * t, 0.0])
+        # 16 Dec: 2 s (was 1.5 s): with the displacement gate (F30) a 0.3 m/s object is called moving after 0.35 m
+        _, out = self.run_layer(lambda t: [2.8 - 0.3 * t, 0.0], n=60)
         self.assertEqual(out['action'], 'YIELD')
+
+    def test_still_box_that_slides_is_not_moving(self):
+        # F30, real bag 181248: a still box seen from the passing car slides back and forth up to 0.27 m in 1.5 s
+        # and reads up to 0.30 m/s; it must never be called moving (it caused false YIELD / TRAIL without the gate)
+        for f in (0.2, 0.33, 0.5):
+            lay, path = None, None
+            from motion_core import MovingLayer
+            lay, path, rng = MovingLayer(), straight_path(20.0), np.random.default_rng(1)
+            acts = set()
+            for k in range(240):
+                t = k / 30.0
+                y = 0.12 * np.sin(2 * np.pi * f * t)          # +-0.12 m slide, up to 0.15-0.38 m/s
+                out = lay.step(t, np.atleast_2d([2.0, y]) + rng.normal(0, 0.02, 2), 0.0, 0.0, path)
+                acts.add(out['action'])
+                self.assertTrue(all(o['cls'] in ('STATIC', 'UNSURE') for o in out['objects']), (f, t, out['objects']))
+            self.assertEqual(acts, {'NONE'}, f)
+
+    def test_crossing_at_0p4_is_called_moving_within_1p3_s(self):
+        from motion_core import MovingLayer
+        lay, path, rng = MovingLayer(), straight_path(20.0), np.random.default_rng(2)
+        first = None
+        for k in range(90):
+            t = k / 30.0
+            out = lay.step(t, np.atleast_2d([2.5, -0.9 + 0.4 * t]) + rng.normal(0, 0.02, 2), 0.0, 0.0, path)
+            if first is None and any(o['cls'] == 'CROSSING' for o in out['objects']):
+                first = t
+        self.assertIsNotNone(first)
+        self.assertLess(first, 1.3)
+
+
+class DisplacementGateTests(unittest.TestCase):
+    def test_window_and_gate(self):
+        from motion_core import DisplacementGate, MotionParams
+        g = DisplacementGate(MotionParams(disp_min=0.35, disp_window=1.5))
+        self.assertEqual(g.gate('SAME', 1, 0.0, 0.0, 0.0), 'STATIC')          # first sample: moved 0
+        self.assertEqual(g.gate('SAME', 1, 1.0, 0.30, 0.0), 'STATIC')         # 0.30 < 0.35
+        self.assertEqual(g.gate('SAME', 1, 1.4, 0.40, 0.0), 'SAME')           # 0.40 from the start
+        self.assertEqual(g.gate('UNSURE', 1, 1.5, 0.40, 0.0), 'UNSURE')       # not a moving class: unchanged
+        for k in range(20):                                                    # stands still for 2 s
+            c = g.gate('SAME', 1, 1.6 + 0.1 * k, 0.40, 0.0)
+        self.assertEqual(c, 'STATIC')                                          # window forgot the old start
+        g.forget(set())
+        self.assertEqual(g.hist, {})
+
+    def test_params_refused(self):
+        from motion_core import MotionParams
+        for bad in (dict(disp_min=0.0), dict(disp_window=-1.0), dict(disp_min=float('nan'))):
+            with self.assertRaises(ValueError):
+                MotionParams(**bad)
 
 
 class BehaviourDriverMovingOff(unittest.TestCase):
