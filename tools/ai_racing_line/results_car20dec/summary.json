@@ -1,0 +1,160 @@
+{
+ "map": "/mnt/user-data/uploads/real_car_evidence/maps_20261220_odom/final/clean/map_clean.yaml",
+ "path": "/mnt/user-data/uploads/real_car_evidence/maps_20261220_odom/final/path/path_maps_20261220_odom_gyro.csv",
+ "track_length_m": 30.126,
+ "corridor": {
+  "clear_m": 0.45,
+  "max_dev_m": 0.6,
+  "specks_removed": 0
+ },
+ "tum": {
+  "qp_step_m": 0.1,
+  "iterations": 12,
+  "kappa_bound": 1.1897
+ },
+ "ga": {
+  "controls": 24,
+  "pop": 100,
+  "gens": 600,
+  "seeds": 2,
+  "w_ripple": 0.05,
+  "k_margin": 0.97
+ },
+ "scenarios": {
+  "I_car_1p5": {
+   "limits": {
+    "v_max": 1.5,
+    "a_lat": 1.5,
+    "a_accel": 1.5,
+    "a_brake": 0.89,
+    "a_brake_slope": 0.68,
+    "k_left": 1.1897,
+    "k_right": 1.0653,
+    "gg": false
+   },
+   "driven_lap": {
+    "lap_s": 21.677,
+    "feasible": false,
+    "length_m": 30.126,
+    "v_mean": 1.39,
+    "v_peak": 1.5,
+    "steer_use_pct_of_85pct_lock": 106.4,
+    "clearance_min_m": 0.381,
+    "dev_from_driven_max_m": 0.0,
+    "ripple": 225.49
+   },
+   "tum_mincurv": {
+    "lap_s": 19.849,
+    "feasible": false,
+    "length_m": 28.644,
+    "v_mean": 1.443,
+    "v_peak": 1.5,
+    "steer_use_pct_of_85pct_lock": 100.3,
+    "clearance_min_m": 0.438,
+    "dev_from_driven_max_m": 0.45,
+    "ripple": 7.96
+   },
+   "ga_best": {
+    "lap_s": 21.828,
+    "feasible": false,
+    "length_m": 30.587,
+    "v_mean": 1.401,
+    "v_peak": 1.5,
+    "steer_use_pct_of_85pct_lock": 123.2,
+    "clearance_min_m": 0.0,
+    "dev_from_driven_max_m": 0.685,
+    "ripple": 25.0
+   },
+   "ga_best_variant": "seeded",
+   "ga_seeded_laps": [
+    22.904,
+    21.828
+   ],
+   "ga_random_laps": [
+    22.904,
+    21.828
+   ],
+   "ga_all_feasible": false,
+   "gain_vs_tum_pct": -9.97,
+   "gain_random_best_vs_tum_pct": -9.97,
+   "export_ga": {
+    "lap_export": 21.828,
+    "points": 612,
+    "length_m": 30.587
+   },
+   "export_tum": {
+    "lap_export": 19.849,
+    "points": 573,
+    "length_m": 28.644
+   }
+  },
+  "J_car_2": {
+   "limits": {
+    "v_max": 2.0,
+    "a_lat": 1.5,
+    "a_accel": 1.5,
+    "a_brake": 0.89,
+    "a_brake_slope": 0.68,
+    "k_left": 1.1897,
+    "k_right": 1.0653,
+    "gg": false
+   },
+   "driven_lap": {
+    "lap_s": 19.212,
+    "feasible": false,
+    "length_m": 30.126,
+    "v_mean": 1.568,
+    "v_peak": 2.0,
+    "steer_use_pct_of_85pct_lock": 106.4,
+    "clearance_min_m": 0.381,
+    "dev_from_driven_max_m": 0.0,
+    "ripple": 225.49
+   },
+   "tum_mincurv": {
+    "lap_s": 16.395,
+    "feasible": false,
+    "length_m": 28.644,
+    "v_mean": 1.747,
+    "v_peak": 2.0,
+    "steer_use_pct_of_85pct_lock": 100.3,
+    "clearance_min_m": 0.438,
+    "dev_from_driven_max_m": 0.45,
+    "ripple": 7.96
+   },
+   "ga_best": {
+    "lap_s": 19.34,
+    "feasible": false,
+    "length_m": 30.587,
+    "v_mean": 1.582,
+    "v_peak": 2.0,
+    "steer_use_pct_of_85pct_lock": 123.2,
+    "clearance_min_m": 0.0,
+    "dev_from_driven_max_m": 0.685,
+    "ripple": 25.0
+   },
+   "ga_best_variant": "seeded",
+   "ga_seeded_laps": [
+    20.653,
+    19.34
+   ],
+   "ga_random_laps": [
+    20.653,
+    19.34
+   ],
+   "ga_all_feasible": false,
+   "gain_vs_tum_pct": -17.96,
+   "gain_random_best_vs_tum_pct": -17.96,
+   "export_ga": {
+    "lap_export": 19.34,
+    "points": 612,
+    "length_m": 30.587
+   },
+   "export_tum": {
+    "lap_export": 16.395,
+    "points": 573,
+    "length_m": 28.644
+   }
+  }
+ },
+ "runtime_s": 329.7
+}

@@ -49,6 +49,9 @@ SCENARIOS = {
     'F_max_gym': Limits(v_max=7.0, a_lat=6.0, a_accel=5.0, a_brake=5.0, k_left=0.938, k_right=0.840),
     'G_max_gym8': Limits(v_max=8.0, a_lat=8.0, a_accel=6.0, a_brake=6.0, k_left=0.938, k_right=0.840),
     'H_max_gym10': Limits(v_max=9.0, a_lat=10.0, a_accel=8.0, a_brake=8.0, k_left=0.938, k_right=0.840),
+    # 20 Dec: the real car on maps_20261220_odom (UJ car limits: 85 % lock, 15 A brake fits, a_lat 1.5 = PP default)
+    'I_car_1p5': Limits(v_max=1.5, a_lat=1.5, a_accel=1.5, a_brake=0.89, a_brake_slope=0.68),
+    'J_car_2': Limits(v_max=2.0, a_lat=1.5, a_accel=1.5, a_brake=0.89, a_brake_slope=0.68),
 }
 M = 24              # GA control points (~0.9 m apart)
 W_RIPPLE = 0.05     # s per unit of integral (dkappa/ds)^2 ds (12 Dec: 0 / 0.01 / 0.05 tried; 0.05 smoothest, < 0.2 % lap)
@@ -201,7 +204,15 @@ def main():
                 del SCENARIOS[k]
     from tum_baseline import tum_min_curv      # needs trajectory_planning_helpers; imported here so other
     track = build_track(a.map, a.path, max_dev=a.max_dev)   # scripts can reuse this module without it
-    tum_P, tum_hist = tum_min_curv(track, KAPPA_TUM)
+    kb = KAPPA_TUM
+    try:
+        tum_P, tum_hist = tum_min_curv(track, kb)
+    except ValueError:
+        # 20 Dec (car map 20261220_odom): its LEFT hairpin needs more than the right-side bound; TUM takes one bound
+        kb = 1.1897
+        print('TUM infeasible with kappa bound %.4f (the right side): retried with the left-side bound %.4f' %
+              (KAPPA_TUM, kb))
+        tum_P, tum_hist = tum_min_curv(track, kb)
     jobs = [(n, v, s + 1, a.gens) for n in SCENARIOS for v in ('seeded', 'random') for s in range(a.seeds)]
     with Pool(2, initializer=_init, initargs=(a.map, a.path, tum_P, a.max_dev, a.controls)) as pool:
         rows = pool.map(_job, jobs, chunksize=1)
@@ -210,7 +221,7 @@ def main():
         res[r['name']]['ga_all'].append(r)
     summary = dict(map=a.map, path=a.path, track_length_m=round(track.length, 3), corridor=dict(
         clear_m=track.clear_m, max_dev_m=track.max_dev, specks_removed=track.gm.specks),
-        tum=dict(qp_step_m=0.1, iterations=len(tum_hist), kappa_bound=KAPPA_TUM),
+        tum=dict(qp_step_m=0.1, iterations=len(tum_hist), kappa_bound=kb),
         ga=dict(controls=M, pop=100, gens=a.gens, seeds=a.seeds, w_ripple=W_RIPPLE, k_margin=K_MARGIN),
         scenarios={})
     for n, lim in SCENARIOS.items():
