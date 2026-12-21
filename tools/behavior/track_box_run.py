@@ -83,7 +83,7 @@ def place_box(tr, s_box, gap, side='auto'):
     return Box(float(x - math.sin(yaw) * d), float(y + math.cos(yaw) * d)), d
 
 
-def case(tr, v, boxes, delay=0.15, seed=0, laps=1.0, guard_travel=None, fallback='ftg', fault=None):
+def case(tr, v, boxes, delay=0.15, seed=0, laps=1.0, guard_travel=None, fallback='ftg', fault=None, node=None):
     xy, wl, wr = tr['xy'], tr['wl'], tr['wr']
     world = World(np.vstack([closed_segments(tr['left']), closed_segments(tr['right'])]), boxes=boxes,
                   dropout_rate=0.02, seed=seed)
@@ -95,10 +95,17 @@ def case(tr, v, boxes, delay=0.15, seed=0, laps=1.0, guard_travel=None, fallback
         g0 = guard
         guard = lambda sc, v_, st, **kw: g0(sc, v_, st, lookahead_travel_m=guard_travel, **kw)
     from behavior_driver_core import BehaviorDriver, BehaviorDriverParams
-    pa = plan_driver(xy, True, v, float(np.median(wl + wr)), car)
-    pa.pd.p.latch_blocked = False
-    bd = BehaviorDriver(pa.pd, Driver(dict(mode='ftg', speed_mps=v, **FTG_BASE)),
-                        BehaviorDriverParams(obstacle_action='planner', fallback_action=fallback))
+    if node is not None:                 # 21 Dec: the car node's own build() and parameters (map room, steer share)
+        import os
+        sys.path.insert(0, os.path.join(os.environ['F1TENTH_CAR_REPO'], 'tools', 'real_car_tests'))
+        import behavior_driver as bdn
+        q = bdn.validate(dict(node, speed_mps=v, fallback_action=fallback))
+        bd = bdn.build(q, xy[:, 0], xy[:, 1], closed=True)
+    else:
+        pa = plan_driver(xy, True, v, float(np.median(wl + wr)), car)
+        pa.pd.p.latch_blocked = False
+        bd = BehaviorDriver(pa.pd, Driver(dict(mode='ftg', speed_mps=v, **FTG_BASE)),
+                            BehaviorDriverParams(obstacle_action='planner', fallback_action=fallback))
     amcl = ((lambda t: (0.50, 20.0, 0.1) if fault[0] <= t < fault[1] else (0.05, 1.0, 0.1)) if fault
             else (lambda t: (0.05, 1.0, 0.1)))
     drv = BehaviorAdapter(bd, car, amcl)
@@ -137,9 +144,18 @@ def main():
     ap.add_argument('--pose-faults', type=float, nargs='*', default=None, metavar='T0',
                     help='21 Dec: instead of the box cases, AMCL bad for 6 s from each T0 (s), no box, '
                          'fallback ftg vs stop, at --speeds-free')
+    ap.add_argument('--map-yaml', default=None,
+                    help="21 Dec: build the driver exactly as the car node does (behavior_driver.build: map room, "
+                         "wall margin, steer_fraction, v_avoid 0.3), with this map")
+    ap.add_argument('--steer-fraction', type=float, default=0.85)
+    ap.add_argument('--start-back', type=float, default=None,
+                    help='21 Dec: start the lap this many m before the box spot (else at the path start)')
     ap.add_argument('--spot', type=float, help='box at this s (m) instead of the widest straight')
     a = ap.parse_args()
     tr = load_track(a.path)
+    node = None if a.map_yaml is None else dict(path_csv=a.path, map_yaml=a.map_yaml, steer_fraction=a.steer_fraction)
+    if node:
+        print('driver = car node build(): map %s, steer_fraction %.2f' % (a.map_yaml, a.steer_fraction))
     lane = tr['wl'] + tr['wr']
     print('path %s: %.1f m, %d points; lane min %.2f / median %.2f / max %.2f m' % (
         a.path, tr['s'][-1], len(lane), lane.min(), np.median(lane), lane.max()))
@@ -156,7 +172,7 @@ def main():
         for t0 in a.pose_faults:
             for v in a.speeds_free:
                 for fb in ('ftg', 'stop'):
-                    r, st = case(tr, v, [], guard_travel=a.guard_travel, fallback=fb, fault=(t0, t0 + 6.0))
+                    r, st = case(tr, v, [], guard_travel=a.guard_travel, fallback=fb, fault=(t0, t0 + 6.0), node=node)
                     print('pose_lost@%-5.1f       %.1f  %-7s  %-11s %5.1f  %.3f  %s%s' % (
                         t0, v, fb, r.outcome, r.t, r.min_wall_m, ' > '.join('%s@%.1f' % (x, t) for t, x in st),
                         ('  (%s)' % r.reason) if r.outcome != 'DONE' else ''))
@@ -165,6 +181,14 @@ def main():
         raise SystemExit('no straight with the lane >= %.1f m: no box test on this track (or lower --min-lane)'
                          % a.min_lane)
     s_box = a.spot if a.spot is not None else max(spots, key=lambda t: t[1])[0]
+    if a.start_back is not None:                     # roll the closed path so the lap starts start_back m before the box
+        L = float(tr['s'][-1])
+        i0 = int(np.argmin(np.abs(tr['s'] - ((s_box - a.start_back) % L))))
+        for k in ('xy', 'yaw', 'k', 'wl', 'wr', 'left', 'right'):
+            tr[k] = np.roll(tr[k], -i0, axis=0)
+        tr['s'] = np.r_[0.0, np.cumsum(np.hypot(*np.diff(tr['xy'], axis=0).T))]
+        s_box = float(a.start_back)
+        print('lap starts %.1f m before the box' % a.start_back)
     print('box at s = %.2f m' % s_box)
     print('case            v    outcome      t[s]  wall_m  box_m  verdict  states')
     rows = [('no_box', v, None) for v in a.speeds_free]
@@ -174,7 +198,7 @@ def main():
     fails = stops = 0
     for name, v, g in rows:
         boxes = [] if g is None else [place_box(tr, s_box, None) [0] if g == 'c' else place_box(tr, s_box, *g)[0]]
-        r, st = case(tr, v, boxes, guard_travel=a.guard_travel)
+        r, st = case(tr, v, boxes, guard_travel=a.guard_travel, fallback='stop' if node else 'ftg', node=node)
         vd = verdict(name, r)
         fails += vd == 'FAIL'
         stops += vd == 'STOPPED'
