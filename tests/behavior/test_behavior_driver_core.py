@@ -208,3 +208,12 @@ class TeamCode(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+# 21 Dec: fallback_action stop (no FTG driving)
+def test_fallback_action_refuses_unknown():
+    import pytest
+    from behavior_driver_core import BehaviorDriverParams
+    with pytest.raises(ValueError):
+        BehaviorDriverParams(fallback_action='wall')
+    assert BehaviorDriverParams().fallback_action == 'ftg'
