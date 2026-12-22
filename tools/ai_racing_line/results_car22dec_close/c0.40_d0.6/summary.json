@@ -1,0 +1,154 @@
+{
+ "map": "/home/claude/d22r/maps_20261222/final/clean/map_clean.yaml",
+ "path": "/home/claude/d22r/maps_20261222/final/path/path_20261222.csv",
+ "track_length_m": 40.492,
+ "corridor": {
+  "clear_m": 0.4,
+  "max_dev_m": 0.6,
+  "pin_start": [
+   0.0,
+   0.0,
+   1.2,
+   0.05
+  ]
+ },
+ "tum_kappa_bound": 1.0653,
+ "ga2": {
+  "controls": 48,
+  "pop": 100,
+  "gens": 400,
+  "seeds": 2,
+  "k_margin": 0.99
+ },
+ "scenarios": {
+  "lat2.0": {
+   "limits": {
+    "v_max": 3.0,
+    "a_lat": 2.0,
+    "a_accel": 1.5,
+    "a_brake": 0.89,
+    "a_brake_slope": 0.68,
+    "k_left": 1.1897,
+    "k_right": 1.0653,
+    "gg": false
+   },
+   "centerline": {
+    "lap_s": 22.16,
+    "feasible": false,
+    "length_m": 40.492,
+    "v_mean": 1.827,
+    "v_peak": 3.0,
+    "steer_use_pct_of_85pct_lock": 109.0,
+    "clearance_min_m": 0.452,
+    "dev_from_driven_max_m": 0.0,
+    "ripple": 345.71
+   },
+   "tum": {
+    "lap_s": 16.034,
+    "feasible": true,
+    "length_m": 36.483,
+    "v_mean": 2.275,
+    "v_peak": 3.0,
+    "steer_use_pct_of_85pct_lock": 90.0,
+    "clearance_min_m": 0.405,
+    "dev_from_driven_max_m": 0.594,
+    "ripple": 6.77
+   },
+   "ga2": {
+    "lap_s": 16.034,
+    "feasible": true,
+    "steer_pct_of_85pct_lock": 90.0,
+    "clearance_min_m": 0.405,
+    "dev_max_m": 0.594,
+    "length_m": 36.483,
+    "ripple": 6.77,
+    "genes": 48,
+    "seed": 1
+   },
+   "ga2_laps_all": [
+    [
+     1,
+     16.034,
+     true
+    ],
+    [
+     2,
+     16.034,
+     true
+    ]
+   ],
+   "gain_ga2_vs_centerline_pct": 27.6,
+   "gain_ga2_vs_tum_pct": 0.0,
+   "export": {
+    "lap_export": 16.034,
+    "points": 730,
+    "length_m": 36.483
+   }
+  },
+  "lat2.5": {
+   "limits": {
+    "v_max": 3.0,
+    "a_lat": 2.5,
+    "a_accel": 1.5,
+    "a_brake": 0.89,
+    "a_brake_slope": 0.68,
+    "k_left": 1.1897,
+    "k_right": 1.0653,
+    "gg": false
+   },
+   "centerline": {
+    "lap_s": 20.399,
+    "feasible": false,
+    "length_m": 40.492,
+    "v_mean": 1.985,
+    "v_peak": 3.0,
+    "steer_use_pct_of_85pct_lock": 109.0,
+    "clearance_min_m": 0.452,
+    "dev_from_driven_max_m": 0.0,
+    "ripple": 345.71
+   },
+   "tum": {
+    "lap_s": 14.98,
+    "feasible": true,
+    "length_m": 36.483,
+    "v_mean": 2.435,
+    "v_peak": 3.0,
+    "steer_use_pct_of_85pct_lock": 90.0,
+    "clearance_min_m": 0.405,
+    "dev_from_driven_max_m": 0.594,
+    "ripple": 6.77
+   },
+   "ga2": {
+    "lap_s": 14.98,
+    "feasible": true,
+    "steer_pct_of_85pct_lock": 90.0,
+    "clearance_min_m": 0.405,
+    "dev_max_m": 0.594,
+    "length_m": 36.483,
+    "ripple": 6.77,
+    "genes": 48,
+    "seed": 1
+   },
+   "ga2_laps_all": [
+    [
+     1,
+     14.98,
+     true
+    ],
+    [
+     2,
+     14.98,
+     true
+    ]
+   ],
+   "gain_ga2_vs_centerline_pct": 26.6,
+   "gain_ga2_vs_tum_pct": 0.0,
+   "export": {
+    "lap_export": 14.98,
+    "points": 730,
+    "length_m": 36.483
+   }
+  }
+ },
+ "runtime_s": 352.6
+}

@@ -1,0 +1,3 @@
+a_lat 2.0: centre line 22.16 s (feasible False) | TUM 15.79 s | GA2 15.79 s (feasible True, steer 90 %, clr 0.405 m) | GA2 vs centre line -28.7 %, vs TUM -0.00 % | all GA runs [(1, 15.79, True), (2, 15.79, True)]
+a_lat 2.5: centre line 20.40 s (feasible False) | TUM 14.78 s | GA2 14.78 s (feasible True, steer 90 %, clr 0.405 m) | GA2 vs centre line -27.5 %, vs TUM -0.00 % | all GA runs [(1, 14.782, True), (2, 14.781, True)]
+runtime 342 s
