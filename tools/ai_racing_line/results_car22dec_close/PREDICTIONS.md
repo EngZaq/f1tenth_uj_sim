@@ -44,12 +44,23 @@ Today's MPC (no gain), body-to-wall at a_lat 2.5: 22 Dec line -0.01, c0.40_d0.6 
 c0.40_d1.2 0.03, c0.35_d1.2 -0.06 m. **The closer lines are only for the MPC with the steering gains, after the
 23 Dec runs confirm its error.**
 
+## The guard (23 Dec, guard_path_source plan)
+
+physical_path_guard.plan_trajectory sweeps the car's OWN pose first (0, 0, 0 in base_link), then the line ahead,
+with the body + 0.08 m. So the guard stops the car when the body-to-wall above drops below 0.08 m (plus LiDAR
+noise and the ducts moving: count ~0.10 m). With the gain MPC at a_lat 2.5 the expected body-to-wall is:
+22 Dec line 0.13, c0.40_d0.6 0.15, c0.40_d1.2 0.17 (clear of the guard), c0.35_d0.6 0.11, c0.35_d1.2 0.09 m
+(guard stops likely). The 0.35 m lines are for a car max XTE E <= 0.10 m only.
+
 ## Which line on 26 Dec (measured max XTE E of the gain MPC on 23 Dec at the a_lat to be used)
 
-- E <= 0.16 m and corridor 1.2 agreed: c0.40_d1.2 (~15.3 s at 2.5, most spare) or c0.35_d1.2 if E <= 0.13 m.
-- E <= 0.16 m, corridor 0.6: c0.40_d0.6 (~15.5 s at 2.5), or c0.35_d0.6 if E <= 0.13 m.
-- E 0.16-0.20 m: c0.40 lines at a_lat 2.0-2.25 only.
+- E <= 0.16 m, 0 guard stops and judge plan >= 98 % in G3-G5, corridor 1.2 agreed: c0.40_d1.2 (~15.3 s at 2.5).
+- Same, corridor 0.6: c0.40_d0.6 (~15.5 s at 2.5).
+- E <= 0.10 m: a 0.35 m line becomes possible (body-to-wall >= 0.15 m).
+- E 0.16-0.20 m: the c0.40 lines at a_lat 2.0-2.25 only.
 - E > 0.20 m or the gains not confirmed: stay on the 22 Dec line.
+- First laps on a new line at 1.0-2.0 m/s (G3-G5 run on the 22 Dec line, so they do not test the guard 0.40 m
+  from a wall).
 
 Limits: one day of bags for the steering model; no tyre grip in the simulator (the car reached 3.2 m/s^2 sideways on
 22 Dec without slipping; a_lat 2.5 goes past that); the car / sim ratios come from the MPC without the gain.
