@@ -117,6 +117,9 @@ def dev_from(anchor, X, Y):
     return cKDTree(anchor).query(np.column_stack([np.ravel(X), np.ravel(Y)]))[0].reshape(np.shape(X))
 
 
+PIN = None   # (x, y, radius m, max move m) or None; set by run_ga2.py --pin-start
+
+
 def track_from_xy(gm, x, y, ds=0.05, clear_m=0.45, max_dev=0.6, step=0.01, anchor=None):
     """anchor (m, 2): the driven lap. None = the reference itself (offset <= max_dev); otherwise the max-move rule
     is checked as the distance to the anchor, so a re-referenced track keeps the ORIGINAL corridor."""
@@ -132,6 +135,13 @@ def track_from_xy(gm, x, y, ds=0.05, clear_m=0.45, max_dev=0.6, step=0.01, ancho
     ok = C >= clear_m
     if anchor is not None:
         ok &= dev_from(anchor, X, Y) <= max_dev
+    if PIN is not None:
+        # 22 Dec: near the start tape the line must stay on the driven / reference lap (the car starts there and the
+        # driver's start checks are 0.6 m / 45 deg): candidates within PIN r of (px, py) may move at most PIN dev
+        px, py, r_pin, dev_pin = PIN
+        near = np.hypot(X - px, Y - py) < r_pin
+        dev = dev_from(anchor, X, Y) if anchor is not None else np.abs(offs)[None, :] + 0 * X
+        ok &= ~(near & (dev > dev_pin))
     lo, hi = np.zeros(len(ref)), np.zeros(len(ref))
     blocked = np.zeros(len(ref), bool)
     j0 = int(np.argmin(np.abs(offs)))

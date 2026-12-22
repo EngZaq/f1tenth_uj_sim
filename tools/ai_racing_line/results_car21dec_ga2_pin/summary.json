@@ -1,0 +1,217 @@
+{
+ "map": "/home/claude/d21/zaid_mpc_20261221/maps_20261221/final/clean/map_clean.yaml",
+ "path": "/home/claude/d21/zaid_mpc_20261221/maps_20261221/final/path/path_20261221.csv",
+ "track_length_m": 39.289,
+ "corridor": {
+  "clear_m": 0.45,
+  "max_dev_m": 0.6,
+  "pin_start": [
+   0.0,
+   0.0,
+   1.2,
+   0.05
+  ]
+ },
+ "tum_kappa_bound": 1.0653,
+ "ga2": {
+  "controls": 48,
+  "pop": 100,
+  "gens": 400,
+  "seeds": 2
+ },
+ "scenarios": {
+  "lat1.5": {
+   "limits": {
+    "v_max": 3.0,
+    "a_lat": 1.5,
+    "a_accel": 1.5,
+    "a_brake": 0.89,
+    "a_brake_slope": 0.68,
+    "k_left": 1.1897,
+    "k_right": 1.0653,
+    "gg": false
+   },
+   "centerline": {
+    "lap_s": 23.416,
+    "feasible": false,
+    "length_m": 39.289,
+    "v_mean": 1.678,
+    "v_peak": 3.0,
+    "steer_use_pct_of_85pct_lock": 111.4,
+    "clearance_min_m": 0.479,
+    "dev_from_driven_max_m": 0.0,
+    "ripple": 294.64
+   },
+   "tum": {
+    "lap_s": 17.058,
+    "feasible": true,
+    "length_m": 36.384,
+    "v_mean": 2.133,
+    "v_peak": 3.0,
+    "steer_use_pct_of_85pct_lock": 89.6,
+    "clearance_min_m": 0.456,
+    "dev_from_driven_max_m": 0.596,
+    "ripple": 3.21
+   },
+   "ga2": {
+    "lap_s": 17.058,
+    "feasible": true,
+    "steer_pct_of_85pct_lock": 89.6,
+    "clearance_min_m": 0.456,
+    "dev_max_m": 0.596,
+    "length_m": 36.384,
+    "ripple": 3.21,
+    "genes": 48,
+    "seed": 1
+   },
+   "ga2_laps_all": [
+    [
+     1,
+     17.058,
+     true
+    ],
+    [
+     2,
+     17.058,
+     true
+    ]
+   ],
+   "gain_ga2_vs_centerline_pct": 27.2,
+   "gain_ga2_vs_tum_pct": 0.0,
+   "export": {
+    "lap_export": 17.058,
+    "points": 728,
+    "length_m": 36.384
+   }
+  },
+  "lat2.0": {
+   "limits": {
+    "v_max": 3.0,
+    "a_lat": 2.0,
+    "a_accel": 1.5,
+    "a_brake": 0.89,
+    "a_brake_slope": 0.68,
+    "k_left": 1.1897,
+    "k_right": 1.0653,
+    "gg": false
+   },
+   "centerline": {
+    "lap_s": 20.918,
+    "feasible": false,
+    "length_m": 39.289,
+    "v_mean": 1.878,
+    "v_peak": 3.0,
+    "steer_use_pct_of_85pct_lock": 111.4,
+    "clearance_min_m": 0.479,
+    "dev_from_driven_max_m": 0.0,
+    "ripple": 294.64
+   },
+   "tum": {
+    "lap_s": 15.424,
+    "feasible": true,
+    "length_m": 36.384,
+    "v_mean": 2.359,
+    "v_peak": 3.0,
+    "steer_use_pct_of_85pct_lock": 89.6,
+    "clearance_min_m": 0.456,
+    "dev_from_driven_max_m": 0.596,
+    "ripple": 3.21
+   },
+   "ga2": {
+    "lap_s": 15.393,
+    "feasible": true,
+    "steer_pct_of_85pct_lock": 89.9,
+    "clearance_min_m": 0.456,
+    "dev_max_m": 0.595,
+    "length_m": 36.387,
+    "ripple": 3.21,
+    "genes": 48,
+    "seed": 1
+   },
+   "ga2_laps_all": [
+    [
+     1,
+     15.393,
+     true
+    ],
+    [
+     2,
+     15.406,
+     true
+    ]
+   ],
+   "gain_ga2_vs_centerline_pct": 26.4,
+   "gain_ga2_vs_tum_pct": 0.2,
+   "export": {
+    "lap_export": 15.393,
+    "points": 728,
+    "length_m": 36.387
+   }
+  },
+  "lat2.5": {
+   "limits": {
+    "v_max": 3.0,
+    "a_lat": 2.5,
+    "a_accel": 1.5,
+    "a_brake": 0.89,
+    "a_brake_slope": 0.68,
+    "k_left": 1.1897,
+    "k_right": 1.0653,
+    "gg": false
+   },
+   "centerline": {
+    "lap_s": 19.243,
+    "feasible": false,
+    "length_m": 39.289,
+    "v_mean": 2.042,
+    "v_peak": 3.0,
+    "steer_use_pct_of_85pct_lock": 111.4,
+    "clearance_min_m": 0.479,
+    "dev_from_driven_max_m": 0.0,
+    "ripple": 294.64
+   },
+   "tum": {
+    "lap_s": 14.408,
+    "feasible": true,
+    "length_m": 36.384,
+    "v_mean": 2.525,
+    "v_peak": 3.0,
+    "steer_use_pct_of_85pct_lock": 89.6,
+    "clearance_min_m": 0.456,
+    "dev_from_driven_max_m": 0.596,
+    "ripple": 3.21
+   },
+   "ga2": {
+    "lap_s": 14.38,
+    "feasible": true,
+    "steer_pct_of_85pct_lock": 89.6,
+    "clearance_min_m": 0.456,
+    "dev_max_m": 0.595,
+    "length_m": 36.39,
+    "ripple": 3.19,
+    "genes": 48,
+    "seed": 1
+   },
+   "ga2_laps_all": [
+    [
+     1,
+     14.38,
+     true
+    ],
+    [
+     2,
+     14.408,
+     true
+    ]
+   ],
+   "gain_ga2_vs_centerline_pct": 25.3,
+   "gain_ga2_vs_tum_pct": 0.19,
+   "export": {
+    "lap_export": 14.38,
+    "points": 728,
+    "length_m": 36.39
+   }
+  }
+ },
+ "runtime_s": 153.7
+}
