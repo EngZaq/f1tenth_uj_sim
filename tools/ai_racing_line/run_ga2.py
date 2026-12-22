@@ -31,7 +31,7 @@ def lim_for(lat):
     return Limits(v_max=3.0, a_lat=lat, a_accel=1.5, a_brake=0.89, a_brake_slope=0.68)
 
 
-def _init(map_yaml, path_csv, clear, max_dev, tum_xy, controls, gens, pin=None):
+def _init(map_yaml, path_csv, clear, max_dev, tum_xy, controls, gens, pin=None, k_margin=0.99):
     global _T, _TT, _ARGS
     trackmod.PIN = pin
     _T = build_track(map_yaml, path_csv, clear_m=clear, max_dev=max_dev)
@@ -41,15 +41,15 @@ def _init(map_yaml, path_csv, clear, max_dev, tum_xy, controls, gens, pin=None):
     # always contains the seed line (offset 0). The exported line is judged by score_polyline / line_check.py.
     _TT.lo = np.minimum(_TT.lo, 0.0)
     _TT.hi = np.maximum(_TT.hi, 0.0)
-    _ARGS = (controls, gens)
+    _ARGS = (controls, gens, k_margin)
 
 
 def _job(job):
     lat, seed = job
-    controls, gens = _ARGS
+    controls, gens, k_margin = _ARGS
     lim = lim_for(lat)
     t0 = time.time()
-    d, hist, dec, ph = run_ga2(_TT, lim, GA2Params(gens=gens, seed=seed), m=controls)
+    d, hist, dec, ph = run_ga2(_TT, lim, GA2Params(gens=gens, seed=seed), m=controls, k_margin=k_margin)
     P = _TT.ref + d[:, None] * _TT.nrm
     s = score_polyline(_T, P, lim)
     return dict(lat=lat, seed=seed, P=P, hist=hist, polish=ph, genes=dec.m, secs=round(time.time() - t0, 1),
@@ -67,6 +67,8 @@ def main():
     ap.add_argument('--clear', type=float, default=0.45)
     ap.add_argument('--max-dev', type=float, default=0.6)
     ap.add_argument('--lat', default='1.5,2.0,2.5')
+    ap.add_argument('--k-margin', type=float, default=0.99, help='share of the 85 %% steering limit the GA may use '
+                    '(22 Dec map: the TUM seed uses 100.1 %% -> with 0.99 the seed is infeasible; 1.0 = the plain rule)')
     ap.add_argument('--pin-start', default='', help='"x,y,r,dev": within r m of (x, y) the line stays within dev m of '
                     'the reference lap (e.g. "0,0,1.2,0.05" = the start tape at the map origin)')
     a = ap.parse_args()
@@ -85,11 +87,11 @@ def main():
         kb = 1.1897
         tum_P, _ = tum_min_curv(T, kb)
     jobs = [(lat, s + 1) for lat in lats for s in range(a.seeds)]
-    with Pool(2, initializer=_init, initargs=(a.map, a.path, a.clear, a.max_dev, tum_P, a.controls, a.gens, pin)) as pool:
+    with Pool(2, initializer=_init, initargs=(a.map, a.path, a.clear, a.max_dev, tum_P, a.controls, a.gens, pin, a.k_margin)) as pool:
         rows = pool.map(_job, jobs, chunksize=1)
     summary = dict(map=a.map, path=a.path, track_length_m=round(T.length, 3),
                    corridor=dict(clear_m=a.clear, max_dev_m=a.max_dev, pin_start=pin), tum_kappa_bound=kb,
-                   ga2=dict(controls=a.controls, pop=GA2Params().pop, gens=a.gens, seeds=a.seeds), scenarios={})
+                   ga2=dict(controls=a.controls, pop=GA2Params().pop, gens=a.gens, seeds=a.seeds, k_margin=a.k_margin), scenarios={})
     export(T, tum_P, lim_for(2.0), out / 'tum_line.csv')
     best_by = {}
     for lat in lats:
